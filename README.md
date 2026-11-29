@@ -22,9 +22,9 @@ flowchart LR
     B --> R["results/ · CSV de mesures"]
     R --> P["scripts/plot_results.py"]
     P --> F["results/figures/ · graphiques"]
-    R --> DOCS["scripts/create_report.py"]
+    DOCS["report/rapport_coloriage_graphes.tex · source du rapport"] -->|Tectonic| PDF["rapport PDF"]
     F --> DOCS
-    DOCS --> DOC["rapport DOCX puis PDF"]
+    DOCS -->|Pandoc| DOCX["rapport DOCX"]
     F --> A["scripts/artifact_deck.mjs"]
     A --> PPT["présentation PPTX · 18 diapositives"]
 ```
@@ -57,12 +57,16 @@ La trace Gantt est produite séparément des mesures chronométrées :
 
 - GCC avec OpenMP. Sous Windows, installez un GCC MinGW-w64 (par exemple MSYS2) avec son dossier bin dans PATH. WSL peut suivre les commandes Linux.
 - Git pour cloner le dépôt.
-- Python 3 pour les tests, benchmarks, figures et rapport.
-- Les bibliothèques utilisées pour les figures et le rapport :
+- Python 3 pour les tests, benchmarks et figures, avec les bibliothèques graphiques :
 
 ```bash
-python -m pip install matplotlib python-docx Pillow
+python -m pip install matplotlib Pillow
 ```
+
+- [Pandoc](https://pandoc.org/installing.html) pour exporter le DOCX. Sous Windows : `winget install --source winget --exact --id JohnMacFarlane.Pandoc`.
+- [Tectonic](https://tectonic-typesetting.github.io/book/latest/installation/) pour compiler le PDF. Téléchargez l'exécutable Windows depuis les instructions officielles et placez-le dans un dossier de `PATH`. Tectonic récupère automatiquement les fichiers TeX nécessaires lors de la première compilation.
+
+Le générateur repère `pandoc` et `tectonic` dans `PATH`. Si nécessaire, définissez `PANDOC_BIN` et `TECTONIC_BIN` vers leurs exécutables.
 
 Le solveur C n'utilise pas de bibliothèque tierce hors runtime OpenMP de GCC. Le générateur JavaScript facultatif scripts/plot_results.mjs requiert Node.js et sharp : npm install --no-save --package-lock=false sharp.
 
@@ -236,14 +240,14 @@ Le traçage lance une résolution séparée après la mesure. La variante Gantt 
 
 ## Refaire les livrables
 
-- **Rapport DOCX :** installez les dépendances Python et régénérez les figures à partir des CSV, puis générez le rapport :
+- **Rapport :** `report/rapport_coloriage_graphes.tex` est la source de référence. Pour mettre à jour les figures depuis les CSV puis produire les deux exports :
 
   ```bash
   python scripts/plot_results.py
   python scripts/create_report.py
   ```
 
-  `create_report.py` écrit `deliverables/rapport_coloriage_graphes.docx`. Pour remplacer le PDF livré, exportez ce DOCX en PDF avec votre éditeur de documents et placez le résultat dans `deliverables/rapport_coloriage_graphes.pdf`.
+  `create_report.py` compile le PDF avec Tectonic et convertit le même source en DOCX avec Pandoc. Les deux fichiers sont écrits dans `deliverables/`. Le fichier `report/rapport_reference.docx` ne contient que les styles et la mise en page du DOCX; le contenu du rapport vient du `.tex`.
 - **Présentation PPTX :** le deck de 18 diapositives se reconstruit depuis les CSV et les traces Gantt avec Node.js et `@oai/artifact-tool` :
 
   ```bash
@@ -267,6 +271,9 @@ Le traçage lance une résolution séparée après la mesure. La variante Gantt 
 │   │   ├── exam_schedule.txt                   # Matrice de 6 examens
 │   │   └── exam_schedule_labels.json           # Signification des sommets
 │   └── generated/exact/g20.txt                 # Graphe G20 déterministe suivi par Git
+├── report/
+│   ├── rapport_coloriage_graphes.tex             # Source LaTeX du rapport
+│   └── rapport_reference.docx                    # Gabarit de styles Word sans contenu
 ├── deliverables/
 │   ├── presentation_coloriage_graphes.pptx     # Deck modifiable de 18 slides
 │   ├── rapport_coloriage_graphes.docx          # Rapport modifiable
@@ -298,7 +305,7 @@ Le traçage lance une résolution séparée après la mesure. La variante Gantt 
 │   ├── artifact_deck.mjs                       # Source du deck Artifact
 │   ├── benchmark.py                            # Calibrage et mesures
 │   ├── build.ps1                               # Compilation Windows
-│   ├── create_report.py                        # Génération du DOCX
+│   ├── create_report.py                        # Exports DOCX et PDF depuis LaTeX
 │   ├── generate_graphs.py                      # Entrées déterministes
 │   ├── plot_results.mjs                        # Figures facultatives via sharp
 │   ├── plot_results.py                         # Figures Python à partir des CSV
