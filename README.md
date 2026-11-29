@@ -65,6 +65,7 @@ python -m pip install matplotlib Pillow
 
 - [Pandoc](https://pandoc.org/installing.html) pour exporter le DOCX. Sous Windows : `winget install --source winget --exact --id JohnMacFarlane.Pandoc`.
 - [Tectonic](https://tectonic-typesetting.github.io/book/latest/installation/) pour compiler le PDF. Téléchargez l'exécutable Windows depuis les instructions officielles et placez-le dans un dossier de `PATH`. Tectonic récupère automatiquement les fichiers TeX nécessaires lors de la première compilation.
+- `python-docx` pour appliquer les largeurs, alignements et styles cohérents des tableaux dans le DOCX : `python -m pip install python-docx`.
 
 Le générateur repère `pandoc` et `tectonic` dans `PATH`. Si nécessaire, définissez `PANDOC_BIN` et `TECTONIC_BIN` vers leurs exécutables.
 
@@ -247,7 +248,7 @@ Le traçage lance une résolution séparée après la mesure. La variante Gantt 
   python scripts/create_report.py
   ```
 
-  `create_report.py` compile le PDF avec Tectonic et convertit le même source en DOCX avec Pandoc. Les deux fichiers sont écrits dans `deliverables/`. Le fichier `report/rapport_reference.docx` ne contient que les styles et la mise en page du DOCX; le contenu du rapport vient du `.tex`.
+  `create_report.py` compile le PDF avec Tectonic et convertit le même source en DOCX avec Pandoc, puis applique la mise en forme des tableaux avec `python-docx`. Une copie temporaire aux colonnes simplifiées est utilisée pour l'import Pandoc; le PDF et le contenu restent issus de `report/rapport_coloriage_graphes.tex`. Les deux fichiers sont écrits dans `deliverables/`. Le fichier `report/rapport_reference.docx` ne contient que les styles et la mise en page du DOCX.
 - **Présentation PPTX :** le deck de 18 diapositives se reconstruit depuis les CSV et les traces Gantt avec Node.js et `@oai/artifact-tool` :
 
   ```bash

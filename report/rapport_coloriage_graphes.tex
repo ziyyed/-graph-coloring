@@ -510,6 +510,7 @@ non encore atteint reste à 0.
 
 \emph{Les deux choix initiaux échouent pour K=2 sur C₅.}
 
+\newpage
 \textbf{Tableau 4 : Trace du backtracking sur le cycle C₅}
 
 {\def\LTcaptype{none} % do not increment counter
@@ -877,43 +878,48 @@ respectivement G20, G24, G30 et G36. Les graphes gloutons couvrent n=1
 comprend un échauffement et cinq répétitions; les mesures de chaque
 résolution sont conservées dans results/raw\_measurements.csv.
 
-\textbf{Tableau 7 : Temps moyens ± écart-type du backtracking; format de
-synthèse de la fiche}
+Chaque cellule des tableaux 7 et 8 indique la moyenne ± l\textquotesingle écart-type.
+L\textquotesingle unité correspond à celle inscrite dans la première colonne.
+
+\textbf{Tableau 7 : Temps moyens ± écart-type du backtracking}
 
 {\def\LTcaptype{none} % do not increment counter
 \begin{longtable}[]{@{}
-  >{\raggedright\arraybackslash}p{(\linewidth - 10\tabcolsep) * \real{0.1667}}
-  >{\raggedright\arraybackslash}p{(\linewidth - 10\tabcolsep) * \real{0.1667}}
-  >{\raggedright\arraybackslash}p{(\linewidth - 10\tabcolsep) * \real{0.1667}}
-  >{\raggedright\arraybackslash}p{(\linewidth - 10\tabcolsep) * \real{0.1667}}
-  >{\raggedright\arraybackslash}p{(\linewidth - 10\tabcolsep) * \real{0.1667}}
-  >{\raggedright\arraybackslash}p{(\linewidth - 10\tabcolsep) * \real{0.1667}}@{}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.2000}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.2400}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.5600}}@{}}
 \toprule\noalign{}
 \begin{minipage}[b]{\linewidth}\raggedright
-\textbf{Graphe}
+\textbf{Graphe (unité)}
 \end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
-\textbf{Séquentiel}
+\textbf{Configuration}
 \end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
-\textbf{1 thread}
-\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
-\textbf{2 threads}
-\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
-\textbf{4 threads}
-\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
-\textbf{8 threads}
+\textbf{Moyenne ± écart-type}
 \end{minipage} \\
 \midrule\noalign{}
 \endhead
 \bottomrule\noalign{}
 \endlastfoot
-G1 (G20, n=20) & 6,76 ms ± 288,1 µs & 7,00 ms ± 784,2 µs & 1,98 ms ±
-683,4 µs & 1,66 ms ± 54,8 µs & 2,30 ms ± 961,8 µs \\
-G2 (G24, n=24) & 73,90 ms ± 1,18 ms & 78,92 ms ± 7,34 ms & 57,34 ms ±
-4,64 ms & 35,34 ms ± 1,43 ms & 26,06 ms ± 371,5 µs \\
-G3 (G30, n=30) & 10,187 s ± 697,50 ms & 7,866 s ± 24,09 ms & 4,529 s ±
-170,56 ms & 2,953 s ± 173,00 ms & 1,789 s ± 31,51 ms \\
-G4 (G36, n=36) & 8,870 s ± 58,32 ms & 11,841 s ± 72,41 ms & 7,004 s ±
-307,62 ms & 4,790 s ± 196,92 ms & 3,385 s ± 732,54 ms \\
+G20 (ms) & Séquentiel & 6,760 ± 0,288 \\
+G20 (ms) & OpenMP (1 thread) & 7,000 ± 0,784 \\
+G20 (ms) & OpenMP (2 threads) & 1,980 ± 0,683 \\
+G20 (ms) & OpenMP (4 threads) & 1,660 ± 0,055 \\
+G20 (ms) & OpenMP (8 threads) & 2,300 ± 0,962 \\
+G24 (ms) & Séquentiel & 73,900 ± 1,183 \\
+G24 (ms) & OpenMP (1 thread) & 78,920 ± 7,338 \\
+G24 (ms) & OpenMP (2 threads) & 57,340 ± 4,644 \\
+G24 (ms) & OpenMP (4 threads) & 35,340 ± 1,433 \\
+G24 (ms) & OpenMP (8 threads) & 26,060 ± 0,371 \\
+G30 (s) & Séquentiel & 10,187 ± 0,698 \\
+G30 (s) & OpenMP (1 thread) & 7,866 ± 0,024 \\
+G30 (s) & OpenMP (2 threads) & 4,529 ± 0,171 \\
+G30 (s) & OpenMP (4 threads) & 2,953 ± 0,173 \\
+G30 (s) & OpenMP (8 threads) & 1,789 ± 0,032 \\
+G36 (s) & Séquentiel & 8,870 ± 0,058 \\
+G36 (s) & OpenMP (1 thread) & 11,841 ± 0,072 \\
+G36 (s) & OpenMP (2 threads) & 7,004 ± 0,308 \\
+G36 (s) & OpenMP (4 threads) & 4,790 ± 0,197 \\
+G36 (s) & OpenMP (8 threads) & 3,385 ± 0,733 \\
 \end{longtable}
 }
 
@@ -921,46 +927,52 @@ G4 (G36, n=36) & 8,870 s ± 58,32 ms & 11,841 s ± 72,41 ms & 7,004 s ±
 
 {\def\LTcaptype{none} % do not increment counter
 \begin{longtable}[]{@{}
-  >{\raggedright\arraybackslash}p{(\linewidth - 10\tabcolsep) * \real{0.1667}}
-  >{\raggedright\arraybackslash}p{(\linewidth - 10\tabcolsep) * \real{0.1667}}
-  >{\raggedright\arraybackslash}p{(\linewidth - 10\tabcolsep) * \real{0.1667}}
-  >{\raggedright\arraybackslash}p{(\linewidth - 10\tabcolsep) * \real{0.1667}}
-  >{\raggedright\arraybackslash}p{(\linewidth - 10\tabcolsep) * \real{0.1667}}
-  >{\raggedright\arraybackslash}p{(\linewidth - 10\tabcolsep) * \real{0.1667}}@{}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.2000}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.2400}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.5600}}@{}}
 \toprule\noalign{}
 \begin{minipage}[b]{\linewidth}\raggedright
-\textbf{Graphe}
+\textbf{Graphe (unité)}
 \end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
-\textbf{Séquentiel}
+\textbf{Configuration}
 \end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
-\textbf{1 thread}
-\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
-\textbf{2 threads}
-\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
-\textbf{4 threads}
-\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
-\textbf{8 threads}
+\textbf{Moyenne ± écart-type}
 \end{minipage} \\
 \midrule\noalign{}
 \endhead
 \bottomrule\noalign{}
 \endlastfoot
-G1000 (n=1000) & 1,20 ms ± 447,1 µs & 600,0 µs ± 894,5 µs & 59,20 ms ±
-5,40 ms & 101,80 ms ± 3,27 ms & 200,00 ms ± 0,1 µs \\
-G2000 (n=2000) & 3,40 ms ± 7,60 ms & 3,40 ms ± 7,60 ms & 120,20 ms ±
-6,22 ms & 209,00 ms ± 4,24 ms & 402,00 ms ± 7,87 ms \\
-G4000 (n=4000) & 19,80 ms ± 12,81 ms & 20,80 ms ± 7,46 ms & 240,20 ms ±
-9,86 ms & 428,40 ms ± 7,06 ms & 806,00 ms ± 12,75 ms \\
-G8000 (n=8000) & 69,60 ms ± 9,26 ms & 81,60 ms ± 6,07 ms & 465,60 ms ±
-1,95 ms & 814,20 ms ± 6,94 ms & 1,627 s ± 24,75 ms \\
-G12000 (n=12000) & 159,20 ms ± 8,17 ms & 183,60 ms ± 10,29 ms & 740,00
-ms ± 8,19 ms & 1,207 s ± 23,58 ms & 2,410 s ± 11,02 ms \\
+G1000 (ms) & Séquentiel & 1,200 ± 0,447 \\
+G1000 (ms) & OpenMP (1 thread) & 0,600 ± 0,894 \\
+G1000 (ms) & OpenMP (2 threads) & 59,200 ± 5,404 \\
+G1000 (ms) & OpenMP (4 threads) & 101,800 ± 3,271 \\
+G1000 (ms) & OpenMP (8 threads) & 200,000 ± 0,0001 \\
+G2000 (ms) & Séquentiel & 3,400 ± 7,603 \\
+G2000 (ms) & OpenMP (1 thread) & 3,400 ± 7,603 \\
+G2000 (ms) & OpenMP (2 threads) & 120,200 ± 6,221 \\
+G2000 (ms) & OpenMP (4 threads) & 209,000 ± 4,243 \\
+G2000 (ms) & OpenMP (8 threads) & 402,000 ± 7,874 \\
+G4000 (ms) & Séquentiel & 19,800 ± 12,814 \\
+G4000 (ms) & OpenMP (1 thread) & 20,800 ± 7,463 \\
+G4000 (ms) & OpenMP (2 threads) & 240,200 ± 9,859 \\
+G4000 (ms) & OpenMP (4 threads) & 428,400 ± 7,057 \\
+G4000 (ms) & OpenMP (8 threads) & 806,000 ± 12,748 \\
+G8000 (s) & Séquentiel & 0,070 ± 0,009 \\
+G8000 (s) & OpenMP (1 thread) & 0,082 ± 0,006 \\
+G8000 (s) & OpenMP (2 threads) & 0,466 ± 0,002 \\
+G8000 (s) & OpenMP (4 threads) & 0,814 ± 0,007 \\
+G8000 (s) & OpenMP (8 threads) & 1,627 ± 0,025 \\
+G12000 (s) & Séquentiel & 0,159 ± 0,008 \\
+G12000 (s) & OpenMP (1 thread) & 0,184 ± 0,010 \\
+G12000 (s) & OpenMP (2 threads) & 0,740 ± 0,008 \\
+G12000 (s) & OpenMP (4 threads) & 1,207 ± 0,024 \\
+G12000 (s) & OpenMP (8 threads) & 2,410 ± 0,011 \\
 \end{longtable}
 }
 
-Les lignes « Séquentiel » sont les modes exact-seq ou greedy-seq. Les
-colonnes avec threads sont les modes OpenMP; p=1 est conservé pour
-mesurer le coût propre de la région parallèle.
+La ligne « Séquentiel » correspond aux modes exact-seq ou greedy-seq.
+Les lignes OpenMP indiquent le nombre de threads utilisés; p=1 est
+conservé pour mesurer le coût propre de la région parallèle.
 
 \subsection{10.2 Calcul de l\textquotesingle accélération
 (Speedup)}\label{calcul-de-laccuxe9luxe9ration-speedup}
@@ -968,41 +980,41 @@ mesurer le coût propre de la région parallèle.
 Pour chaque graphe et chaque configuration, S(p)=Tₛ/Tₚ, où Tₛ est le
 temps séquentiel et Tₚ le temps OpenMP avec p threads.
 
+\newpage
 \textbf{Tableau 9 : Accélération et efficacité du backtracking exact}
 
 {\def\LTcaptype{none} % do not increment counter
 \begin{longtable}[]{@{}
-  >{\raggedright\arraybackslash}p{(\linewidth - 12\tabcolsep) * \real{0.1429}}
-  >{\raggedright\arraybackslash}p{(\linewidth - 12\tabcolsep) * \real{0.1429}}
-  >{\raggedright\arraybackslash}p{(\linewidth - 12\tabcolsep) * \real{0.1429}}
-  >{\raggedright\arraybackslash}p{(\linewidth - 12\tabcolsep) * \real{0.1429}}
-  >{\raggedright\arraybackslash}p{(\linewidth - 12\tabcolsep) * \real{0.1429}}
-  >{\raggedright\arraybackslash}p{(\linewidth - 12\tabcolsep) * \real{0.1429}}
-  >{\raggedright\arraybackslash}p{(\linewidth - 12\tabcolsep) * \real{0.1429}}@{}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.2400}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.2000}}
+  >{\centering\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.2800}}
+  >{\centering\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.2800}}@{}}
 \toprule\noalign{}
 \begin{minipage}[b]{\linewidth}\raggedright
-\textbf{Graphe exact}
+\textbf{Graphe}
 \end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
-\textbf{S(2)}
+\textbf{Threads (p)}
 \end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
-\textbf{S(4)}
+\textbf{S(p)}
 \end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
-\textbf{S(8)}
-\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
-\textbf{E(2)}
-\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
-\textbf{E(4)}
-\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
-\textbf{E(8)}
+\textbf{E(p)}
 \end{minipage} \\
 \midrule\noalign{}
 \endhead
 \bottomrule\noalign{}
 \endlastfoot
-G20 & 3,41 & 4,07 & 2,94 & 1,71 & 1,02 & 0,37 \\
-G24 & 1,29 & 2,09 & 2,84 & 0,64 & 0,52 & 0,35 \\
-G30 & 2,25 & 3,45 & 5,69 & 1,12 & 0,86 & 0,71 \\
-G36 & 1,27 & 1,85 & 2,62 & 0,63 & 0,46 & 0,33 \\
+G20 & 2 & 3,414 & 1,707 \\
+G20 & 4 & 4,072 & 1,018 \\
+G20 & 8 & 2,939 & 0,367 \\
+G24 & 2 & 1,289 & 0,644 \\
+G24 & 4 & 2,091 & 0,523 \\
+G24 & 8 & 2,836 & 0,354 \\
+G30 & 2 & 2,249 & 1,125 \\
+G30 & 4 & 3,450 & 0,862 \\
+G30 & 8 & 5,694 & 0,712 \\
+G36 & 2 & 1,266 & 0,633 \\
+G36 & 4 & 1,852 & 0,463 \\
+G36 & 8 & 2,620 & 0,328 \\
 \end{longtable}
 }
 
@@ -1010,55 +1022,54 @@ G36 & 1,27 & 1,85 & 2,62 & 0,63 & 0,46 & 0,33 \\
 
 {\def\LTcaptype{none} % do not increment counter
 \begin{longtable}[]{@{}
-  >{\raggedright\arraybackslash}p{(\linewidth - 12\tabcolsep) * \real{0.1429}}
-  >{\raggedright\arraybackslash}p{(\linewidth - 12\tabcolsep) * \real{0.1429}}
-  >{\raggedright\arraybackslash}p{(\linewidth - 12\tabcolsep) * \real{0.1429}}
-  >{\raggedright\arraybackslash}p{(\linewidth - 12\tabcolsep) * \real{0.1429}}
-  >{\raggedright\arraybackslash}p{(\linewidth - 12\tabcolsep) * \real{0.1429}}
-  >{\raggedright\arraybackslash}p{(\linewidth - 12\tabcolsep) * \real{0.1429}}
-  >{\raggedright\arraybackslash}p{(\linewidth - 12\tabcolsep) * \real{0.1429}}@{}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.2400}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.2000}}
+  >{\centering\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.2800}}
+  >{\centering\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.2800}}@{}}
 \toprule\noalign{}
 \begin{minipage}[b]{\linewidth}\raggedright
-\textbf{Graphe glouton}
+\textbf{Graphe}
 \end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
-\textbf{S(2)}
+\textbf{Threads (p)}
 \end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
-\textbf{S(4)}
+\textbf{S(p)}
 \end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
-\textbf{S(8)}
-\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
-\textbf{E(2)}
-\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
-\textbf{E(4)}
-\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
-\textbf{E(8)}
+\textbf{E(p)}
 \end{minipage} \\
 \midrule\noalign{}
 \endhead
 \bottomrule\noalign{}
 \endlastfoot
-G1000 & 0,02 & 0,01 & 0,01 & 0,01 & 0,00 & 0,00 \\
-G2000 & 0,03 & 0,02 & 0,01 & 0,01 & 0,00 & 0,00 \\
-G4000 & 0,08 & 0,05 & 0,02 & 0,04 & 0,01 & 0,00 \\
-G8000 & 0,15 & 0,09 & 0,04 & 0,07 & 0,02 & 0,01 \\
-G12000 & 0,22 & 0,13 & 0,07 & 0,11 & 0,03 & 0,01 \\
+G1000 & 2 & 0,020 & 0,010 \\
+G1000 & 4 & 0,012 & 0,003 \\
+G1000 & 8 & 0,006 & 0,001 \\
+G2000 & 2 & 0,028 & 0,014 \\
+G2000 & 4 & 0,016 & 0,004 \\
+G2000 & 8 & 0,008 & 0,001 \\
+G4000 & 2 & 0,082 & 0,041 \\
+G4000 & 4 & 0,046 & 0,012 \\
+G4000 & 8 & 0,025 & 0,003 \\
+G8000 & 2 & 0,149 & 0,075 \\
+G8000 & 4 & 0,085 & 0,021 \\
+G8000 & 8 & 0,043 & 0,005 \\
+G12000 & 2 & 0,215 & 0,108 \\
+G12000 & 4 & 0,132 & 0,033 \\
+G12000 & 8 & 0,066 & 0,008 \\
 \end{longtable}
 }
 
 \subsubsection{10.2.1 Calcul pour 2, 4 et 8
 threads}\label{calcul-pour-2-4-et-8-threads}
 
-Les tableaux donnent S(2), S(4) et S(8) pour chaque instance exacte et
-gloutonne; l\textquotesingle efficacité correspondante est incluse pour
-permettre la lecture conjointe. Par exemple, G36 obtient S(2)=1,27,
-S(4)=1,85 et S(8)=2,62.
+Pour chaque graphe, les tableaux indiquent S(p) et E(p) avec p=2, 4 et 8.
+Par exemple, G36 obtient S(2)=1,266, S(4)=1,852 et S(8)=2,620.
 
 \subsubsection{10.2.2 Proportionnalité au nombre de
 threads}\label{proportionnalituxe9-au-nombre-de-threads}
 
 L\textquotesingle accélération n\textquotesingle est pas proportionnelle
 au nombre de threads. Sur G36, huit threads ne donnent
-qu\textquotesingle un speedup de 2,62. La courbe idéale S₍idéal₎(p)=p
+qu\textquotesingle un speedup de 2,620. La courbe idéale S₍idéal₎(p)=p
 sert de référence; les gains observés restent en dessous pour les grands
 graphes exacts.
 
@@ -1068,7 +1079,7 @@ threads}\label{accuxe9luxe9ration-supuxe9rieure-au-nombre-de-threads}
 Elle peut apparaître si les threads explorent les branches dans un ordre
 différent et que la première solution valide interrompt tôt des
 recherches concurrentes, réduisant le travail total. Sur G20, les
-mesures donnent S(2)=3,41 et S(4)=4,07. Ces valeurs dépendent de
+mesures donnent S(2)=3,414 et S(4)=4,072. Ces valeurs dépendent de
 l\textquotesingle instance et de l\textquotesingle ordre de recherche;
 elles ne garantissent pas un gain général supérieur au nombre de
 threads.
@@ -1093,8 +1104,8 @@ speedup obtenu par thread mobilisé.
 threads}\label{calcul-pour-2-4-et-8-threads-1}
 
 Les valeurs E(2), E(4) et E(8), calculées à partir des temps moyens,
-figurent à côté des speedups dans les tableaux précédents. Pour G36,
-elles valent respectivement 0,63, 0,46 et 0,33.
+figurent avec les speedups dans les tableaux précédents. Pour G36,
+elles valent respectivement 0,633, 0,463 et 0,328.
 
 \subsubsection{10.3.2 Évolution de
 l\textquotesingle efficacité}\label{uxe9volution-de-lefficacituxe9}
