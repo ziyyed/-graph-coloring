@@ -16,7 +16,7 @@ BIN = ROOT / "build" / ("coloring.exe" if os.name == "nt" else "coloring")
 
 def invoke(graph: Path, mode: str, *args: str) -> dict:
     completed = subprocess.run(
-        [str(BIN), str(graph), mode, *args],
+        [str(BIN), str(graph), mode, *args, "--json"],
         check=True,
         capture_output=True,
         text=True,

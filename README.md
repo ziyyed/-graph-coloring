@@ -26,7 +26,7 @@ flowchart LR
     F --> DOCS
     DOCS --> DOC["rapport DOCX puis PDF"]
     F --> A["scripts/artifact_deck.mjs"]
-    A --> PPT["présentation PPTX · 17 diapositives"]
+    A --> PPT["présentation PPTX · 18 diapositives"]
 ```
 
 ## Aperçu des résultats
@@ -236,19 +236,22 @@ Le traçage lance une résolution séparée après la mesure. La variante Gantt 
 
 ## Refaire les livrables
 
-- **Rapport DOCX :** installez les dépendances Python et régénérez les figures à partir des CSV. Exportez ensuite les diapositives 3 et 10 de la présentation en PNG vers `results/slides/slide-03.png` et `results/slides/slide-10.png`, puis générez le rapport :
+- **Rapport DOCX :** installez les dépendances Python et régénérez les figures à partir des CSV, puis générez le rapport :
 
   ```bash
   python scripts/plot_results.py
   python scripts/create_report.py
   ```
 
-  `create_report.py` écrit `rapport_coloriage_graphes.docx` à la racine. Pour remplacer le PDF livré, exportez ce DOCX en PDF avec votre éditeur de documents et placez le résultat dans `deliverables/rapport_coloriage_graphes.pdf`.
-- **Présentation PPTX :** le deck de 17 diapositives est défini par `scripts/artifact_deck.mjs` dans la session Artifact du projet; ce fichier n’est pas un exporteur local autonome. Ouvrez la source dans cette session, exportez le PPTX vers `deliverables/presentation_coloriage_graphes.pptx`, puis appliquez les métadonnées :
+  `create_report.py` écrit `deliverables/rapport_coloriage_graphes.docx`. Pour remplacer le PDF livré, exportez ce DOCX en PDF avec votre éditeur de documents et placez le résultat dans `deliverables/rapport_coloriage_graphes.pdf`.
+- **Présentation PPTX :** le deck de 18 diapositives se reconstruit depuis les CSV et les traces Gantt avec Node.js et `@oai/artifact-tool` :
 
   ```bash
+  node scripts/build_presentation.mjs --output deliverables/presentation_coloriage_graphes.pptx
   python scripts/set_pptx_metadata.py deliverables/presentation_coloriage_graphes.pptx
   ```
+
+  Si `@oai/artifact-tool` et `sharp` sont fournis par l'environnement Codex, définissez `RUNTIME_NODE_MODULES` vers son dossier `node_modules`.
 
 ## Carte des fichiers suivis
 
@@ -258,7 +261,6 @@ Le traçage lance une résolution séparée après la mesure. La variante Gantt 
 ├── GUIDE_SOUTENANCE_EQUIPE.md                 # Cours visuel et playbook de défense
 ├── Makefile                                    # Compilation et raccourcis make test/graphs/benchmark
 ├── README.md                                   # Présente le projet et les commandes de démarrage
-├── rapport_coloriage_graphes.docx              # Rapport modifiable
 ├── data/
 │   ├── examples/
 │   │   ├── cycle5.txt                          # Cycle impair à 5 sommets
@@ -266,7 +268,8 @@ Le traçage lance une résolution séparée après la mesure. La variante Gantt 
 │   │   └── exam_schedule_labels.json           # Signification des sommets
 │   └── generated/exact/g20.txt                 # Graphe G20 déterministe suivi par Git
 ├── deliverables/
-│   ├── presentation_coloriage_graphes.pptx     # Deck modifiable de 17 slides
+│   ├── presentation_coloriage_graphes.pptx     # Deck modifiable de 18 slides
+│   ├── rapport_coloriage_graphes.docx          # Rapport modifiable
 │   └── rapport_coloriage_graphes.pdf           # Rapport final
 ├── results/
 │   ├── exact_selection.json                    # Instances exactes retenues aux mesures

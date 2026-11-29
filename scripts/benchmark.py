@@ -24,7 +24,7 @@ EXACT_CANDIDATES = (36, 30, 24, 20, 16, 12)
 def call_solver(graph: Path, mode: str, threads: int = 1, batch: int = 1,
                 timeout: float = 60.0) -> tuple[dict, float]:
     command = [str(BIN), str(graph), mode, "--threads", str(threads),
-               "--repeat", "1", "--batch", str(batch)]
+               "--repeat", "1", "--batch", str(batch), "--json"]
     start = time.perf_counter()
     completed = subprocess.run(command, capture_output=True, text=True, timeout=timeout)
     elapsed = time.perf_counter() - start
@@ -69,7 +69,7 @@ def calibrate_exact() -> list[dict]:
 def run_configuration(graph_info: dict, graph: Path, mode: str, threads: int,
                       batch: int, family: str) -> list[dict]:
     command = [str(BIN), str(graph), mode, "--threads", str(threads),
-               "--repeat", "5", "--warmup", "1", "--batch", str(batch)]
+               "--repeat", "5", "--warmup", "1", "--batch", str(batch), "--json"]
     if mode == "exact-omp":
         command += ["--task-depth", "4"]
     completed = subprocess.run(command, capture_output=True, text=True, timeout=900)

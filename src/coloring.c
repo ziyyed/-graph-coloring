@@ -203,27 +203,28 @@ static int greedy_openmp(const Graph *graph, int threads, int **colors_out) {
     }
 
     int used = 0;
+    /* L'équipe partage le graphe en lecture et les tableaux utilisés sommet par sommet. */
 #pragma omp parallel num_threads(threads) shared(colors, forbidden, used, graph, n)
     {
         for (size_t v = 0; v < n; ++v) {
-            /* Tous les threads effacent le même tableau avant l'examen des voisins. */
+            /* Un seul thread remet à zéro le tableau partagé avant chaque examen. */
 #pragma omp single
             {
                 memset(forbidden, 0, (n + 1) * sizeof(*forbidden));
             }
 
-            /* L'ordre des sommets reste séquentiel. Seul le balayage d'une ligne est parallèle. */
+            /* L'ordre des sommets reste séquentiel; les colonnes de la ligne sont indépendantes. */
 #pragma omp for schedule(static)
             for (long long u = 0; u < (long long)n; ++u) {
                 if (graph->adj[v * n + (size_t)u] && colors[u] > 0) {
                     const int neighbor_color = colors[u];
-                    /* Plusieurs voisins peuvent interdire la même couleur : l'écriture atomique
-                       rend ce partage sûr. La barrière implicite du omp for précède la lecture. */
+                    /* Plusieurs voisins peuvent interdire la même couleur; atomic protège l'écriture. */
 #pragma omp atomic write
                     forbidden[neighbor_color] = 1;
                 }
             }
 
+            /* Un thread choisit la couleur après la fin du balayage des voisins. */
 #pragma omp single
             {
                 int color = 1;
@@ -294,7 +295,7 @@ static bool atomic_solution_found(const ParallelSearch *search) {
 
 static int reserve_task_id(ParallelSearch *search) {
     int task_id = -1;
-    /* Le verrou borne le nombre de tâches et transforme l'excédent de branches en calcul séquentiel. */
+    /* critical met à jour le compteur partagé et limite les tâches créées. */
 #pragma omp critical(task_budget)
     {
         if (search->tasks_created < MAX_OPENMP_TASKS) {
@@ -305,14 +306,16 @@ static int reserve_task_id(ParallelSearch *search) {
 }
 
 static void publish_solution(ParallelSearch *search, const int *colors) {
+    /* critical réserve la copie unique de la coloration; atomic publie le drapeau d'arrêt. */
 #pragma omp critical(solution_copy)
     {
         int found = 0;
+        /* La lecture atomique évite une course avec les tâches qui publient la solution. */
 #pragma omp atomic read
         found = search->solution_found;
         if (!found) {
             memcpy(search->solution, colors, search->graph->n * sizeof(*colors));
-            /* critical protège le tableau ; atomic publie séparément l'état d'arrêt. */
+            /* Les lecteurs atomiques voient la solution après sa copie complète. */
 #pragma omp atomic write
             search->solution_found = 1;
         }
@@ -376,6 +379,7 @@ static void search_parallel(ParallelSearch *search, size_t vertex, int *colors, 
             child[vertex] = color;
             const size_t child_vertex = vertex + 1;
             const int child_depth = depth + 1;
+            /* firstprivate transmet l'état propre à la branche; search reste partagé. */
 #pragma omp task firstprivate(child, child_vertex, child_depth, task_id) shared(search)
             {
                 run_task_branch(search, child, child_vertex, child_depth, task_id);
@@ -462,12 +466,14 @@ static bool decide_parallel(const Graph *graph, int k, int threads, int task_dep
 
     omp_set_dynamic(0);
     search.trace_start = omp_get_wtime();
+    /* Les tâches partagent le graphe et le résultat; root_colors sert uniquement à lancer la racine. */
 #pragma omp parallel num_threads(threads) shared(search, root_colors)
     {
+        /* Un seul thread crée la recherche initiale. */
 #pragma omp single
         {
             search_parallel(&search, 0, root_colors, 0);
-            /* Attend les descendants avant de sortir de la région single. */
+            /* Attend les branches créées avant de quitter la région single. */
 #pragma omp taskwait
         }
     }
@@ -603,8 +609,8 @@ static bool parse_positive_int(const char *text, int minimum, int maximum, int *
 
 static void print_usage(const char *program) {
     fprintf(stderr,
-        "Usage: %s GRAPH MODE [--threads N] [--task-depth 1..4] [--repeat N] [--batch N] [--warmup N] [--k K] [--gantt CSV]\n"
-        "Modes: greedy-seq, greedy-omp, exact-seq, exact-omp\n",
+        "Usage : %s GRAPHE MODE [--threads N] [--task-depth 1..4] [--repeat N] [--batch N] [--warmup N] [--k K] [--gantt CSV] [--json]\n"
+        "Modes : greedy-seq, greedy-omp, exact-seq, exact-omp\n",
         program);
 }
 
@@ -629,6 +635,7 @@ int main(int argc, char **argv) {
     int warmup = 0;
     int requested_k = 0;
     bool has_k = false;
+    bool json_output = false;
     const char *gantt_path = NULL;
     for (int i = 3; i < argc; ++i) {
         if (strcmp(argv[i], "--threads") == 0 && i + 1 < argc) {
@@ -664,6 +671,8 @@ int main(int argc, char **argv) {
             has_k = true;
         } else if (strcmp(argv[i], "--gantt") == 0 && i + 1 < argc) {
             gantt_path = argv[++i];
+        } else if (strcmp(argv[i], "--json") == 0) {
+            json_output = true;
         } else {
             fprintf(stderr, "Option inconnue ou sans valeur: %s\n", argv[i]);
             print_usage(argv[0]);
@@ -744,32 +753,66 @@ int main(int argc, char **argv) {
         return 1;
     }
 
-    printf("{\"mode\":\"%s\",\"vertices\":%zu,\"edges\":%zu,", mode, graph.n, graph.m);
-    if (has_k) {
-        printf("\"k\":%d,\"colorable\":%s,", requested_k,
-               last.colorable ? "true" : "false");
-        if (last.colorable) {
-            printf("\"solution_valid\":%s,\"colors\":[",
-                   coloring_is_valid(&graph, last.colors, requested_k) ? "true" : "false");
+    if (json_output) {
+        printf("{\"mode\":\"%s\",\"vertices\":%zu,\"edges\":%zu,", mode, graph.n, graph.m);
+        if (has_k) {
+            printf("\"k\":%d,\"colorable\":%s,", requested_k,
+                   last.colorable ? "true" : "false");
+            if (last.colorable) {
+                printf("\"solution_valid\":%s,\"colors\":[",
+                       coloring_is_valid(&graph, last.colors, requested_k) ? "true" : "false");
+            } else {
+                printf("\"solution_valid\":null,\"colors\":null");
+            }
         } else {
-            printf("\"solution_valid\":null,\"colors\":null");
+            printf("\"chromatic_number\":%d,\"solution_valid\":%s,\"colors\":[",
+                   last.chromatic_number,
+                   coloring_is_valid(&graph, last.colors, last.chromatic_number) ? "true" : "false");
         }
+        if (last.colors != NULL) {
+            for (size_t i = 0; i < graph.n; ++i) {
+                printf("%s%d", i == 0 ? "" : ",", last.colors[i]);
+            }
+            printf("]");
+        }
+        printf(",\"seconds\":[");
+        for (int i = 0; i < repeat; ++i) {
+            printf("%s%.9f", i == 0 ? "" : ",", times[i]);
+        }
+        printf("],\"threads\":%d,\"task_depth\":%d,\"batch\":%d}\n", threads, task_depth, batch);
     } else {
-        printf("\"chromatic_number\":%d,\"solution_valid\":%s,\"colors\":[",
-               last.chromatic_number,
-               coloring_is_valid(&graph, last.colors, last.chromatic_number) ? "true" : "false");
-    }
-    if (last.colors != NULL) {
-        for (size_t i = 0; i < graph.n; ++i) {
-            printf("%s%d", i == 0 ? "" : ",", last.colors[i]);
+        if (has_k && !last.colorable) {
+            printf("Aucune coloration possible avec %d couleur%s.\n", requested_k,
+                   requested_k > 1 ? "s" : "");
+        } else if (last.colors == NULL || graph.n == 0) {
+            puts("Coloration obtenue : graphe vide.");
+        } else {
+            printf("Coloration obtenue : ");
+            for (size_t i = 0; i < graph.n; ++i) {
+                printf("%sv%zu=%d", i == 0 ? "" : ", ", i + 1, last.colors[i]);
+            }
+            putchar('\n');
         }
-        printf("]");
+        if (has_k) {
+            if (last.colorable) {
+                printf("Nombre de couleurs utilisées : %d (test de décision pour K=%d).\n",
+                       requested_k, requested_k);
+            }
+        } else if (strcmp(mode, "greedy-seq") == 0 || strcmp(mode, "greedy-omp") == 0) {
+            printf("Nombre de couleurs utilisées : %d (coloration gloutonne).\n",
+                   last.chromatic_number);
+            puts("Le nombre chromatique n'est pas certifié par la méthode gloutonne.");
+        } else {
+            printf("Nombre de couleurs utilisées : %d.\n", last.chromatic_number);
+            printf("Nombre chromatique χ(G) = %d.\n", last.chromatic_number);
+        }
+        double mean_seconds = 0.0;
+        for (int i = 0; i < repeat; ++i) {
+            mean_seconds += times[i];
+        }
+        mean_seconds /= (double)repeat;
+        printf("Temps d'exécution : %.6f s\n", mean_seconds);
     }
-    printf(",\"seconds\":[");
-    for (int i = 0; i < repeat; ++i) {
-        printf("%s%.9f", i == 0 ? "" : ",", times[i]);
-    }
-    printf("],\"threads\":%d,\"task_depth\":%d,\"batch\":%d}\n", threads, task_depth, batch);
 
     free_result(&last);
     free(times);

@@ -129,13 +129,21 @@ function formatSeconds(value) {
   return Number(value).toFixed(3).replace(".", ",");
 }
 
+function formatMeasuredTime(value) {
+  const seconds = Number(value);
+  return seconds < 1
+    ? `${(seconds * 1000).toFixed(2).replace(".", ",")} ms`
+    : `${formatSeconds(seconds)} s`;
+}
+
 function lineChart(slide, { left, top, width, height, categories, series, yFormat = "0.00" }) {
   return slide.charts.add("line", {
     position: { left, top, width, height },
     categories,
     series: series.map(item => ({
       name: item.name,
-      values: item.values,
+      // Keep literal chart values within Excel's 15 significant-digit limit.
+      values: item.values.map(value => Number(Number(value).toPrecision(12))),
       line: { style: item.dash ?? "solid", fill: item.color, width: item.width ?? 3 },
       marker: { symbol: "circle", size: 6, fill: item.color },
     })),
@@ -178,14 +186,29 @@ function exactTables(slide) {
 function addGantt(slide, events) {
   const threads = [...new Set(events.map(e => Number(e.thread_id)))].sort((a, b) => a - b);
   const total = Math.max(...events.map(e => Number(e.end_s)));
-  const x0 = 150, chartWidth = 930, y0 = 210, rowGap = 86, barHeight = 38;
+  const compact = threads.length <= 2;
+  const x0 = 150, chartWidth = 930, y0 = 210, rowGap = compact ? 182 : 86, barHeight = compact ? 48 : 38;
+  const axisY = y0 + threads.length * rowGap - 20;
   addText(slide, 82, 156, 1120, 34,
-    "G36, K = 6, 4 threads. Le traçage séparé journalise les tâches feuilles créées au niveau 2.",
+    `G36, K = 6, ${threads.length} threads. Le traçage séparé journalise les tâches feuilles créées au niveau 2.`,
     { size: 20, color: C.muted });
   threads.forEach((thread, index) => {
     const y = y0 + index * rowGap;
     addText(slide, 72, y - 2, 70, 36, `T${thread}`, { size: 19, bold: true, color: C.ink });
     addRect(slide, x0, y, chartWidth, barHeight, C.pale);
+  });
+  const tickCount = 6;
+  for (let tick = 0; tick <= tickCount; tick++) {
+    const time = total * tick / tickCount;
+    const x = x0 + time / total * chartWidth;
+    addRect(slide, x, y0 - 8, 1, axisY - y0 + 8, C.line);
+    const label = `${time.toFixed(2).replace(".", ",")} s`;
+    const left = tick === 0 ? x - 4 : (tick === tickCount ? x - 86 : x - 42);
+    addText(slide, left, axisY + 6, 86, 25, label,
+      { size: 13, color: C.muted, align: tick === 0 ? "left" : (tick === tickCount ? "right" : "center") });
+  }
+  threads.forEach((thread, index) => {
+    const y = y0 + index * rowGap;
     for (const event of events.filter(e => Number(e.thread_id) === thread)) {
       const start = Number(event.start_s), end = Number(event.end_s);
       const width = Math.max(2, (end - start) / total * chartWidth);
@@ -197,10 +220,7 @@ function addGantt(slide, events) {
       }
     }
   });
-  const axisY = y0 + threads.length * rowGap - 20;
   addRect(slide, x0, axisY, chartWidth, 2, C.muted);
-  addText(slide, x0 - 8, axisY + 6, 100, 25, "0 s", { size: 14, color: C.muted });
-  addText(slide, x0 + chartWidth - 120, axisY + 6, 120, 25, `${total.toFixed(3)} s`, { size: 14, color: C.muted, align: "right" });
   addRect(slide, 150, 640, 20, 14, C.teal);
   addText(slide, 180, 632, 235, 28, "Tâche exécutée", { size: 16, color: C.muted });
   addRect(slide, 430, 640, 20, 14, C.pale);
@@ -208,7 +228,7 @@ function addGantt(slide, events) {
 }
 
 export function buildDeck(presentation, data) {
-  const { summary, exactSelection, exactManifest, greedyManifest, events } = data;
+  const { summary, exactSelection, exactManifest, greedyManifest, events, eventsTwo, eventsFour } = data;
   const exactLargest = exactSelection.reduce((a, b) => a.n > b.n ? a : b);
   const exactName = exactLargest.name;
   const greedyLargest = greedyManifest.reduce((a, b) => a.n > b.n ? a : b);
@@ -393,21 +413,21 @@ export function buildDeck(presentation, data) {
     addNotes(slide, `Les six sommets sont Algorithmique, Bases de données, Systèmes d'exploitation, Mathématiques, Réseaux et Intelligence artificielle. La matrice contient 7 conflits. Une couleur représente un créneau. ${sourceGeneral}`);
   }
 
-  // 11. Experiment setup.
+  // 11. Exact measurements and experimental setup.
   {
-    const slide = addBase(presentation, "Protocole expérimental", 11);
+    const slide = addBase(presentation, "Mesures exactes et protocole", 11);
     addTable(slide, [
-      ["Famille", "Tailles retenues", "Densité cible", "Graine"],
-      ["Exact, G(n,p)", exactSelection.map(x => x.n).join(", "), "0,45", "20261108"],
-      ["Glouton, G(n,p)", greedyManifest.map(x => x.n).join(", "), "0,10", "20261109"],
-    ], { left: 82, top: 188, width: 1110, height: 210 }, [250, 470, 170, 170]);
-    addText(slide, 94, 450, 1060, 132,
-      "1 échauffement puis 5 répétitions.\nThreads : 1, 2, 4 et 8.\nLes graphes sont chargés une fois ; un lot amortit la granularité de l'horloge sur les petits cas.",
-      { size: 23, color: C.ink });
-    addText(slide, 94, 606, 1060, 36,
-      "Phases : analyse → versions séquentielles → OpenMP → expériences et Gantt → synthèse.",
-      { size: 18, color: C.muted });
-    addNotes(slide, `Les exacts sont calibrés par exécution séquentielle sous 60 secondes. Les mesures utilisent les mêmes instances pour chaque nombre de threads. Le chargement et la validation sont hors chronométrage. Le lot est répété sur le graphe déjà chargé et le temps est divisé par la taille du lot. ${sourceParallel}`);
+      ["Graphe", "Séquentiel", "1 thread", "2 threads", "4 threads", "8 threads"],
+      ...exactSelection.map(graph => [
+        graph.name,
+        formatMeasuredTime(summaryRow(summary, graph.name, "exact-seq", 1).mean_seconds),
+        ...[1, 2, 4, 8].map(p => formatMeasuredTime(summaryRow(summary, graph.name, "exact-omp", p).mean_seconds)),
+      ]),
+    ], { left: 82, top: 174, width: 1110, height: 236 }, [120, 198, 198, 198, 198, 198]);
+    addText(slide, 94, 438, 1060, 138,
+      "Mesures : 1 échauffement, puis 5 répétitions, avec 1, 2, 4 et 8 threads.\nLes mêmes graphes sont chargés une fois ; l’entrée et la vérification sont hors chronométrage.\nUn lot amortit la granularité de l’horloge sur les petits cas.",
+      { size: 21, color: C.ink });
+    addNotes(slide, `Les lignes G20 à G36 sont les instances exactes retenues après calibration séquentielle sous 60 secondes. Les temps sont des moyennes en millisecondes pour les petits cas et en secondes pour les autres. Un échauffement précède cinq répétitions à 1, 2, 4 et 8 threads. Le chargement et la validation sont hors chronométrage ; un lot amortit la granularité de l'horloge sur les petits cas. ${sourceParallel}`);
   }
 
   // 12. Runtime chart pair.
@@ -481,16 +501,23 @@ export function buildDeck(presentation, data) {
     addNotes(slide, `Les tailles exactes sont choisies par le pilote séquentiel de 60 secondes. Les tailles gloutonnes vont jusqu'à 12 000 sommets. L'échelle verticale est propre à chaque graphique. ${sourceParallel}`);
   }
 
-  // 16. Gantt.
+  // 16. Gantt, two threads.
   {
-    const slide = addBase(presentation, "Ordonnancement Gantt des tâches", 16);
-    addGantt(slide, events);
+    const slide = addBase(presentation, "Ordonnancement Gantt des tâches — 2 threads", 16);
+    addGantt(slide, eventsTwo ?? events);
     addNotes(slide, `Gantt distinct des mesures de performance. La trace utilise G36, K=6 et une profondeur de tâches 2. Les barres turquoise sont les tâches feuilles journalisées ; les bandes grises signifient qu'aucune tâche feuille n'a été journalisée sur ce thread pendant cet intervalle. Ces intervalles comprennent les attentes et les périodes sans travail disponible. ${sourceParallel}`);
   }
 
-  // 17. Applications and close.
+  // 17. Gantt, four threads.
   {
-    const slide = addBase(presentation, "Applications et conclusion", 17);
+    const slide = addBase(presentation, "Ordonnancement Gantt des tâches — 4 threads", 17);
+    addGantt(slide, eventsFour ?? events);
+    addNotes(slide, `Gantt distinct des mesures de performance. La trace utilise G36, K=6 et une profondeur de tâches 2. Les barres turquoise sont les tâches feuilles journalisées ; les bandes grises signifient qu'aucune tâche feuille n'a été journalisée sur ce thread pendant cet intervalle. Ces intervalles comprennent les attentes et les périodes sans travail disponible. ${sourceParallel}`);
+  }
+
+  // 18. Applications and close.
+  {
+    const slide = addBase(presentation, "Applications et conclusion", 18);
     addTable(slide, [
       ["Domaine", "Sommet", "Arête", "Couleur"],
       ["Examens", "Examen", "Étudiant commun", "Créneau"],
