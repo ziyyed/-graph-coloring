@@ -10,150 +10,162 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define MAX_GRAPH_VERTICES 20000U
-#define MAX_OPENMP_TASKS 8192
-#define DEFAULT_TASK_DEPTH 4
+#define MAX_SOMMETS_GRAPHE 20000U
+#define MAX_TACHES_OPENMP 8192
+#define PROFONDEUR_TACHES_DEFAUT 4
 
 typedef struct {
-    size_t n;
-    size_t m;
-    uint8_t *adj;
-} Graph;
+    size_t nb_sommets;
+    size_t nb_aretes;
+    uint8_t *matrice_adjacence;
+} Graphe;
 
 typedef struct {
-    int task_id;
-    int depth;
-    int thread_id;
-    double start_s;
-    double end_s;
-} TraceEvent;
+    int id_tache;
+    int profondeur;
+    int id_fil;
+    double debut_s;
+    double fin_s;
+} EvenementTrace;
 
 typedef struct {
-    const Graph *graph;
-    int k;
-    int solution_found;
-    int *solution;
-    int task_depth;
-    int tasks_created;
-    TraceEvent *events;
-    bool tracing;
-    double trace_start;
-    char *error;
-    size_t error_capacity;
-} ParallelSearch;
+    const Graphe *graphe;
+    int limite_couleurs;
+    int solution_trouvee;
+    int *couleurs_solution;
+    int profondeur_taches;
+    int nombre_taches_creees;
+    EvenementTrace *evenements;
+    bool trace_active;
+    double debut_trace_s;
+    char *erreur;
+    size_t capacite_erreur;
+} RechercheParallele;
 
 typedef struct {
-    int chromatic_number;
-    bool colorable;
-    bool decision_mode;
-    int *colors;
-} SolveResult;
+    int nb_chromatique;
+    bool coloriable;
+    bool mode_decision;
+    int *couleurs;
+} ResultatResolution;
 
-static void set_error(char *buffer, size_t capacity, const char *message) {
-    if (buffer != NULL && capacity > 0) {
-        snprintf(buffer, capacity, "%s", message);
+/*
+ * REPÈRES POUR LA PRÉSENTATION — faites Ctrl+F pour trouver une section :
+ * ALGORITHME 1/4 — GLOUTON SÉQUENTIEL : glouton_sequentiel
+ * ALGORITHME 2/4 — GLOUTON OPENMP : glouton_openmp
+ * ALGORITHME 3/4 — RETOUR ARRIÈRE SÉQUENTIEL : recherche_retour_arriere_sequentielle
+ * ALGORITHME 4/4 — RETOUR ARRIÈRE OPENMP : recherche_retour_arriere_openmp
+ * NOMBRE MINIMAL DE COULEURS : calculer_nombre_chromatique
+ * VÉRIFICATION DE LA COLORATION : coloration_valide
+ * SÉLECTION DU MODE : resoudre_une_fois
+ */
+
+static void definir_erreur(char *tampon, size_t capacite, const char *message) {
+    if (tampon != NULL && capacite > 0) {
+        snprintf(tampon, capacite, "%s", message);
     }
 }
 
-static bool graph_load(const char *path, Graph *graph, char *error, size_t error_capacity) {
-    FILE *file = fopen(path, "rb");
-    if (file == NULL) {
-        snprintf(error, error_capacity, "Impossible d'ouvrir '%s': %s", path, strerror(errno));
+static bool charger_graphe(const char *chemin, Graphe *graphe, char *erreur, size_t capacite_erreur) {
+    FILE *fichier = fopen(chemin, "rb");
+    if (fichier == NULL) {
+        snprintf(erreur, capacite_erreur, "Impossible d'ouvrir '%s': %s", chemin, strerror(errno));
         return false;
     }
 
-    long long parsed_n = -1;
-    if (fscanf(file, "%lld", &parsed_n) != 1 || parsed_n < 0 ||
-        (unsigned long long)parsed_n > MAX_GRAPH_VERTICES) {
-        set_error(error, error_capacity, "La première valeur doit être un nombre de sommets entre 0 et 20000.");
-        fclose(file);
+    long long nb_sommets_lu = -1;
+    if (fscanf(fichier, "%lld", &nb_sommets_lu) != 1 || nb_sommets_lu < 0 ||
+        (unsigned long long)nb_sommets_lu > MAX_SOMMETS_GRAPHE) {
+        definir_erreur(erreur, capacite_erreur, "La première valeur doit être un nombre de sommets entre 0 et 20000.");
+        fclose(fichier);
         return false;
     }
 
-    const size_t n = (size_t)parsed_n;
-    if (n != 0 && n > SIZE_MAX / n) {
-        set_error(error, error_capacity, "La taille de la matrice dépasse les limites de la plateforme.");
-        fclose(file);
+    const size_t nb_sommets = (size_t)nb_sommets_lu;
+    if (nb_sommets != 0 && nb_sommets > SIZE_MAX / nb_sommets) {
+        definir_erreur(erreur, capacite_erreur, "La taille de la matrice dépasse les limites de la plateforme.");
+        fclose(fichier);
         return false;
     }
 
-    uint8_t *adj = NULL;
-    if (n != 0) {
-        adj = (uint8_t *)malloc(n * n * sizeof(*adj));
-        if (adj == NULL) {
-            set_error(error, error_capacity, "Mémoire insuffisante pour la matrice d'adjacence.");
-            fclose(file);
+    uint8_t *matrice_adjacence = NULL;
+    if (nb_sommets != 0) {
+        matrice_adjacence = (uint8_t *)malloc(nb_sommets * nb_sommets * sizeof(*matrice_adjacence));
+        if (matrice_adjacence == NULL) {
+            definir_erreur(erreur, capacite_erreur, "Mémoire insuffisante pour la matrice d'adjacence.");
+            fclose(fichier);
             return false;
         }
     }
 
-    for (size_t i = 0; i < n * n; ++i) {
-        int ch;
+    for (size_t indice = 0; indice < nb_sommets * nb_sommets; ++indice) {
+        int caractere;
         do {
-            ch = fgetc(file);
-        } while (ch != EOF && isspace((unsigned char)ch));
-        if (ch != '0' && ch != '1') {
-            set_error(error, error_capacity, "La matrice doit contenir exactement n² valeurs 0 ou 1.");
-            free(adj);
-            fclose(file);
+            caractere = fgetc(fichier);
+        } while (caractere != EOF && isspace((unsigned char)caractere));
+        if (caractere != '0' && caractere != '1') {
+            definir_erreur(erreur, capacite_erreur, "La matrice doit contenir exactement n² valeurs 0 ou 1.");
+            free(matrice_adjacence);
+            fclose(fichier);
             return false;
         }
-        adj[i] = (uint8_t)(ch - '0');
+        matrice_adjacence[indice] = (uint8_t)(caractere - '0');
     }
 
-    int ch;
-    while ((ch = fgetc(file)) != EOF) {
-        if (!isspace((unsigned char)ch)) {
-            set_error(error, error_capacity, "Le fichier contient des données après la matrice.");
-            free(adj);
-            fclose(file);
+    int caractere;
+    while ((caractere = fgetc(fichier)) != EOF) {
+        if (!isspace((unsigned char)caractere)) {
+            definir_erreur(erreur, capacite_erreur, "Le fichier contient des données après la matrice.");
+            free(matrice_adjacence);
+            fclose(fichier);
             return false;
         }
     }
-    fclose(file);
+    fclose(fichier);
 
-    size_t m = 0;
-    for (size_t i = 0; i < n; ++i) {
-        if (adj[i * n + i] != 0) {
-            set_error(error, error_capacity, "La diagonale doit être nulle (aucune boucle)." );
-            free(adj);
+    size_t nb_aretes = 0;
+    for (size_t indice = 0; indice < nb_sommets; ++indice) {
+        if (matrice_adjacence[indice * nb_sommets + indice] != 0) {
+            definir_erreur(erreur, capacite_erreur, "La diagonale doit être nulle (aucune boucle)." );
+            free(matrice_adjacence);
             return false;
         }
-        for (size_t j = i + 1; j < n; ++j) {
-            if (adj[i * n + j] != adj[j * n + i]) {
-                set_error(error, error_capacity, "La matrice doit être symétrique pour un graphe non orienté.");
-                free(adj);
+        for (size_t indice_voisin = indice + 1; indice_voisin < nb_sommets; ++indice_voisin) {
+            if (matrice_adjacence[indice * nb_sommets + indice_voisin] != matrice_adjacence[indice_voisin * nb_sommets + indice]) {
+                definir_erreur(erreur, capacite_erreur, "La matrice doit être symétrique pour un graphe non orienté.");
+                free(matrice_adjacence);
                 return false;
             }
-            if (adj[i * n + j]) {
-                ++m;
+            if (matrice_adjacence[indice * nb_sommets + indice_voisin]) {
+                ++nb_aretes;
             }
         }
     }
 
-    graph->n = n;
-    graph->m = m;
-    graph->adj = adj;
+    graphe->nb_sommets = nb_sommets;
+    graphe->nb_aretes = nb_aretes;
+    graphe->matrice_adjacence = matrice_adjacence;
     return true;
 }
 
-static void graph_free(Graph *graph) {
-    free(graph->adj);
-    graph->adj = NULL;
-    graph->n = 0;
-    graph->m = 0;
+static void liberer_graphe(Graphe *graphe) {
+    free(graphe->matrice_adjacence);
+    graphe->matrice_adjacence = NULL;
+    graphe->nb_sommets = 0;
+    graphe->nb_aretes = 0;
 }
 
-static bool coloring_is_valid(const Graph *graph, const int *colors, int color_count) {
-    if (graph->n == 0) {
-        return color_count == 0;
+/* VÉRIFICATION — rejette une couleur hors limite ou deux voisins de même couleur. */
+static bool coloration_valide(const Graphe *graphe, const int *couleurs, int nb_couleurs) {
+    if (graphe->nb_sommets == 0) {
+        return nb_couleurs == 0;
     }
-    for (size_t v = 0; v < graph->n; ++v) {
-        if (colors[v] < 1 || colors[v] > color_count) {
+    for (size_t sommet = 0; sommet < graphe->nb_sommets; ++sommet) {
+        if (couleurs[sommet] < 1 || couleurs[sommet] > nb_couleurs) {
             return false;
         }
-        for (size_t u = v + 1; u < graph->n; ++u) {
-            if (graph->adj[v * graph->n + u] && colors[v] == colors[u]) {
+        for (size_t voisin = sommet + 1; voisin < graphe->nb_sommets; ++voisin) {
+            if (graphe->matrice_adjacence[sommet * graphe->nb_sommets + voisin] && couleurs[sommet] == couleurs[voisin]) {
                 return false;
             }
         }
@@ -161,661 +173,683 @@ static bool coloring_is_valid(const Graph *graph, const int *colors, int color_c
     return true;
 }
 
-static int greedy_sequential(const Graph *graph, int **colors_out) {
-    const size_t n = graph->n;
-    int *colors = (int *)calloc(n == 0 ? 1 : n, sizeof(*colors));
-    size_t *seen = (size_t *)calloc(n + 1, sizeof(*seen));
-    if (colors == NULL || seen == NULL) {
-        free(colors);
-        free(seen);
+/* ALGORITHME 1/4 — GLOUTON SÉQUENTIEL
+ * Parcourt les sommets dans l'ordre et choisit la première couleur disponible.
+ */
+static int glouton_sequentiel(const Graphe *graphe, int **sortie_couleurs) {
+    const size_t nb_sommets = graphe->nb_sommets;
+    int *couleurs = (int *)calloc(nb_sommets == 0 ? 1 : nb_sommets, sizeof(*couleurs));
+    size_t *couleurs_voisines = (size_t *)calloc(nb_sommets + 1, sizeof(*couleurs_voisines));
+    if (couleurs == NULL || couleurs_voisines == NULL) {
+        free(couleurs);
+        free(couleurs_voisines);
         return -1;
     }
 
-    int used = 0;
-    for (size_t v = 0; v < n; ++v) {
-        for (size_t u = 0; u < n; ++u) {
-            if (graph->adj[v * n + u] && colors[u] > 0) {
-                seen[colors[u]] = v + 1;
+    int nb_couleurs_utilisees = 0;
+    for (size_t sommet = 0; sommet < nb_sommets; ++sommet) {
+        for (size_t voisin = 0; voisin < nb_sommets; ++voisin) {
+            if (graphe->matrice_adjacence[sommet * nb_sommets + voisin] && couleurs[voisin] > 0) {
+                couleurs_voisines[couleurs[voisin]] = sommet + 1;
             }
         }
-        int color = 1;
-        while ((size_t)color <= n && seen[color] == v + 1) {
-            ++color;
+        int couleur = 1;
+        while ((size_t)couleur <= nb_sommets && couleurs_voisines[couleur] == sommet + 1) {
+            ++couleur;
         }
-        colors[v] = color;
-        if (color > used) {
-            used = color;
+        couleurs[sommet] = couleur;
+        if (couleur > nb_couleurs_utilisees) {
+            nb_couleurs_utilisees = couleur;
         }
     }
-    free(seen);
-    *colors_out = colors;
-    return used;
+    free(couleurs_voisines);
+    *sortie_couleurs = couleurs;
+    return nb_couleurs_utilisees;
 }
 
-static int greedy_openmp(const Graph *graph, int threads, int **colors_out) {
-    const size_t n = graph->n;
-    int *colors = (int *)calloc(n == 0 ? 1 : n, sizeof(*colors));
-    int *forbidden = (int *)calloc(n + 1, sizeof(*forbidden));
-    if (colors == NULL || forbidden == NULL) {
-        free(colors);
-        free(forbidden);
+/* ALGORITHME 2/4 — GLOUTON OPENMP
+ * Garde le même ordre des sommets, mais examine leurs voisins en parallèle.
+ */
+static int glouton_openmp(const Graphe *graphe, int nombre_fils, int **sortie_couleurs) {
+    const size_t nb_sommets = graphe->nb_sommets;
+    int *couleurs = (int *)calloc(nb_sommets == 0 ? 1 : nb_sommets, sizeof(*couleurs));
+    int *couleurs_interdites = (int *)calloc(nb_sommets + 1, sizeof(*couleurs_interdites));
+    if (couleurs == NULL || couleurs_interdites == NULL) {
+        free(couleurs);
+        free(couleurs_interdites);
         return -1;
     }
 
-    int used = 0;
+    int nb_couleurs_utilisees = 0;
     /* L'équipe partage le graphe en lecture et les tableaux utilisés sommet par sommet. */
-#pragma omp parallel num_threads(threads) shared(colors, forbidden, used, graph, n)
+#pragma omp parallel num_threads(nombre_fils) shared(couleurs, couleurs_interdites, nb_couleurs_utilisees, graphe, nb_sommets)
     {
-        for (size_t v = 0; v < n; ++v) {
+        for (size_t sommet = 0; sommet < nb_sommets; ++sommet) {
             /* Un seul thread remet à zéro le tableau partagé avant chaque examen. */
 #pragma omp single
             {
-                memset(forbidden, 0, (n + 1) * sizeof(*forbidden));
+                memset(couleurs_interdites, 0, (nb_sommets + 1) * sizeof(*couleurs_interdites));
             }
 
             /* L'ordre des sommets reste séquentiel; les colonnes de la ligne sont indépendantes. */
 #pragma omp for schedule(static)
-            for (long long u = 0; u < (long long)n; ++u) {
-                if (graph->adj[v * n + (size_t)u] && colors[u] > 0) {
-                    const int neighbor_color = colors[u];
+            for (long long voisin = 0; voisin < (long long)nb_sommets; ++voisin) {
+                if (graphe->matrice_adjacence[sommet * nb_sommets + (size_t)voisin] && couleurs[voisin] > 0) {
+                    const int couleur_voisine = couleurs[voisin];
                     /* Plusieurs voisins peuvent interdire la même couleur; atomic protège l'écriture. */
 #pragma omp atomic write
-                    forbidden[neighbor_color] = 1;
+                    couleurs_interdites[couleur_voisine] = 1;
                 }
             }
 
             /* Un thread choisit la couleur après la fin du balayage des voisins. */
 #pragma omp single
             {
-                int color = 1;
-                while ((size_t)color <= n && forbidden[color]) {
-                    ++color;
+                int couleur = 1;
+                while ((size_t)couleur <= nb_sommets && couleurs_interdites[couleur]) {
+                    ++couleur;
                 }
-                colors[v] = color;
-                if (color > used) {
-                    used = color;
+                couleurs[sommet] = couleur;
+                if (couleur > nb_couleurs_utilisees) {
+                    nb_couleurs_utilisees = couleur;
                 }
             }
         }
     }
 
-    free(forbidden);
-    *colors_out = colors;
-    return used;
+    free(couleurs_interdites);
+    *sortie_couleurs = couleurs;
+    return nb_couleurs_utilisees;
 }
 
-static bool is_safe_color(const Graph *graph, const int *colors, size_t vertex, int color) {
-    for (size_t u = 0; u < graph->n; ++u) {
-        if (graph->adj[vertex * graph->n + u] && colors[u] == color) {
+/* AIDE PARTAGÉE — cette couleur est-elle libre chez les voisins du sommet ? */
+static bool couleur_autorisee(const Graphe *graphe, const int *couleurs, size_t sommet, int couleur) {
+    for (size_t voisin = 0; voisin < graphe->nb_sommets; ++voisin) {
+        if (graphe->matrice_adjacence[sommet * graphe->nb_sommets + voisin] && couleurs[voisin] == couleur) {
             return false;
         }
     }
     return true;
 }
 
-static bool search_sequential(const Graph *graph, int k, size_t vertex, int *colors) {
-    if (vertex == graph->n) {
+/* ALGORITHME 3/4 — COLORATION EXACTE SÉQUENTIELLE PAR RETOUR ARRIÈRE
+ * Essaie chaque couleur et revient en arrière si la suite devient impossible.
+ */
+static bool recherche_retour_arriere_sequentielle(const Graphe *graphe, int limite_couleurs, size_t sommet, int *couleurs) {
+    /* Réussite : chaque sommet a reçu une couleur. */
+    if (sommet == graphe->nb_sommets) {
         return true;
     }
-    for (int color = 1; color <= k; ++color) {
-        if (is_safe_color(graph, colors, vertex, color)) {
-            colors[vertex] = color;
-            if (search_sequential(graph, k, vertex + 1, colors)) {
+    for (int couleur = 1; couleur <= limite_couleurs; ++couleur) {
+        /* Essaie une couleur valide, puis passe au sommet suivant. */
+        if (couleur_autorisee(graphe, couleurs, sommet, couleur)) {
+            couleurs[sommet] = couleur;
+            if (recherche_retour_arriere_sequentielle(graphe, limite_couleurs, sommet + 1, couleurs)) {
                 return true;
             }
-            colors[vertex] = 0;
+            /* Cette couleur mène à une impasse : l'annule et en essaie une autre. */
+            couleurs[sommet] = 0;
         }
     }
     return false;
 }
 
-static bool decide_sequential(const Graph *graph, int k, int **colors_out) {
-    if (k < 1 && graph->n != 0) {
+/* Lance la recherche exacte séquentielle avec une limite K fixée. */
+static bool decider_retour_arriere_sequentiel(const Graphe *graphe, int limite_couleurs, int **sortie_couleurs) {
+    if (limite_couleurs < 1 && graphe->nb_sommets != 0) {
         return false;
     }
-    int *colors = (int *)calloc(graph->n == 0 ? 1 : graph->n, sizeof(*colors));
-    if (colors == NULL) {
+    int *couleurs = (int *)calloc(graphe->nb_sommets == 0 ? 1 : graphe->nb_sommets, sizeof(*couleurs));
+    if (couleurs == NULL) {
         return false;
     }
-    if (graph->n == 0 || search_sequential(graph, k, 0, colors)) {
-        *colors_out = colors;
+    if (graphe->nb_sommets == 0 || recherche_retour_arriere_sequentielle(graphe, limite_couleurs, 0, couleurs)) {
+        *sortie_couleurs = couleurs;
         return true;
     }
-    free(colors);
+    free(couleurs);
     return false;
 }
 
-static bool atomic_solution_found(const ParallelSearch *search) {
-    int found = 0;
+/* ALGORITHME 4/4 — COLORATION EXACTE OPENMP PAR RETOUR ARRIÈRE
+ * Ces fonctions partagent la première solution trouvée et gèrent les tâches.
+ */
+static bool solution_trouvee_atomique(const RechercheParallele *recherche) {
+    int solution_trouvee = 0;
     /* L'accès atomique évite les lectures concurrentes ordinaires du drapeau partagé. */
 #pragma omp atomic read
-    found = search->solution_found;
-    return found != 0;
+    solution_trouvee = recherche->solution_trouvee;
+    return solution_trouvee != 0;
 }
 
-static int reserve_task_id(ParallelSearch *search) {
-    int task_id = -1;
+static int reserver_id_tache(RechercheParallele *recherche) {
+    int id_tache = -1;
     /* critical met à jour le compteur partagé et limite les tâches créées. */
-#pragma omp critical(task_budget)
+#pragma omp critical(budget_taches)
     {
-        if (search->tasks_created < MAX_OPENMP_TASKS) {
-            task_id = search->tasks_created++;
+        if (recherche->nombre_taches_creees < MAX_TACHES_OPENMP) {
+            id_tache = recherche->nombre_taches_creees++;
         }
     }
-    return task_id;
+    return id_tache;
 }
 
-static void publish_solution(ParallelSearch *search, const int *colors) {
+static void publier_solution(RechercheParallele *recherche, const int *couleurs) {
     /* critical réserve la copie unique de la coloration; atomic publie le drapeau d'arrêt. */
-#pragma omp critical(solution_copy)
+#pragma omp critical(copie_solution)
     {
-        int found = 0;
+        int solution_trouvee = 0;
         /* La lecture atomique évite une course avec les tâches qui publient la solution. */
 #pragma omp atomic read
-        found = search->solution_found;
-        if (!found) {
-            memcpy(search->solution, colors, search->graph->n * sizeof(*colors));
+        solution_trouvee = recherche->solution_trouvee;
+        if (!solution_trouvee) {
+            memcpy(recherche->couleurs_solution, couleurs, recherche->graphe->nb_sommets * sizeof(*couleurs));
             /* Les lecteurs atomiques voient la solution après sa copie complète. */
 #pragma omp atomic write
-            search->solution_found = 1;
+            recherche->solution_trouvee = 1;
         }
     }
 }
 
-static void search_parallel(ParallelSearch *search, size_t vertex, int *colors, int depth);
+static void recherche_retour_arriere_openmp(RechercheParallele *recherche, size_t sommet, int *couleurs, int profondeur);
 
-static void run_task_branch(ParallelSearch *search, int *child, size_t child_vertex,
-                            int child_depth, int task_id) {
-    TraceEvent *event = NULL;
-    if (search->tracing && child_depth == 2 && task_id >= 0) {
-        event = &search->events[task_id];
-        event->task_id = task_id;
-        event->depth = child_depth;
-        event->thread_id = omp_get_thread_num();
-        event->start_s = omp_get_wtime() - search->trace_start;
+static void executer_branche_tache(RechercheParallele *recherche, int *couleurs_branche, size_t sommet_suivant,
+                            int profondeur_suivante, int id_tache) {
+    EvenementTrace *evenement = NULL;
+    if (recherche->trace_active && profondeur_suivante == 2 && id_tache >= 0) {
+        evenement = &recherche->evenements[id_tache];
+        evenement->id_tache = id_tache;
+        evenement->profondeur = profondeur_suivante;
+        evenement->id_fil = omp_get_thread_num();
+        evenement->debut_s = omp_get_wtime() - recherche->debut_trace_s;
     }
 
-    search_parallel(search, child_vertex, child, child_depth);
+    recherche_retour_arriere_openmp(recherche, sommet_suivant, couleurs_branche, profondeur_suivante);
 
-    if (event != NULL) {
-        event->end_s = omp_get_wtime() - search->trace_start;
+    if (evenement != NULL) {
+        evenement->fin_s = omp_get_wtime() - recherche->debut_trace_s;
     }
-    free(child);
+    free(couleurs_branche);
 }
 
-static void search_parallel(ParallelSearch *search, size_t vertex, int *colors, int depth) {
-    if (atomic_solution_found(search)) {
+/* Copie chaque branche pour que les tâches OpenMP aient leurs propres couleurs. */
+static void recherche_retour_arriere_openmp(RechercheParallele *recherche, size_t sommet, int *couleurs, int profondeur) {
+    if (solution_trouvee_atomique(recherche)) {
         return;
     }
-    if (vertex == search->graph->n) {
-        publish_solution(search, colors);
+    if (sommet == recherche->graphe->nb_sommets) {
+        publier_solution(recherche, couleurs);
         return;
     }
 
-    bool created_child_tasks = false;
-    for (int color = 1; color <= search->k; ++color) {
-        if (atomic_solution_found(search)) {
+    bool taches_enfants_creees = false;
+    for (int couleur = 1; couleur <= recherche->limite_couleurs; ++couleur) {
+        if (solution_trouvee_atomique(recherche)) {
             break;
         }
-        if (!is_safe_color(search->graph, colors, vertex, color)) {
+        if (!couleur_autorisee(recherche->graphe, couleurs, sommet, couleur)) {
             continue;
         }
 
-        int task_id = -1;
-        if (depth < search->task_depth) {
-            task_id = reserve_task_id(search);
+        int id_tache = -1;
+        if (profondeur < recherche->profondeur_taches) {
+            id_tache = reserver_id_tache(recherche);
         }
-        if (task_id >= 0) {
-            const size_t n = search->graph->n;
-            int *child = (int *)malloc((n == 0 ? 1 : n) * sizeof(*child));
-            if (child == NULL) {
+        if (id_tache >= 0) {
+            const size_t nb_sommets = recherche->graphe->nb_sommets;
+            int *couleurs_branche = (int *)malloc((nb_sommets == 0 ? 1 : nb_sommets) * sizeof(*couleurs_branche));
+            if (couleurs_branche == NULL) {
                 /* En cas de pression mémoire, cette branche est traitée sur le thread courant. */
-                colors[vertex] = color;
-                search_parallel(search, vertex + 1, colors, depth + 1);
-                colors[vertex] = 0;
+                couleurs[sommet] = couleur;
+                recherche_retour_arriere_openmp(recherche, sommet + 1, couleurs, profondeur + 1);
+                couleurs[sommet] = 0;
                 continue;
             }
-            memcpy(child, colors, n * sizeof(*child));
-            child[vertex] = color;
-            const size_t child_vertex = vertex + 1;
-            const int child_depth = depth + 1;
+            memcpy(couleurs_branche, couleurs, nb_sommets * sizeof(*couleurs_branche));
+            couleurs_branche[sommet] = couleur;
+            const size_t sommet_suivant = sommet + 1;
+            const int profondeur_suivante = profondeur + 1;
             /* firstprivate transmet l'état propre à la branche; search reste partagé. */
-#pragma omp task firstprivate(child, child_vertex, child_depth, task_id) shared(search)
+#pragma omp task firstprivate(couleurs_branche, sommet_suivant, profondeur_suivante, id_tache) shared(recherche)
             {
-                run_task_branch(search, child, child_vertex, child_depth, task_id);
+                executer_branche_tache(recherche, couleurs_branche, sommet_suivant, profondeur_suivante, id_tache);
             }
-            created_child_tasks = true;
+            taches_enfants_creees = true;
         } else {
-            colors[vertex] = color;
-            search_parallel(search, vertex + 1, colors, depth + 1);
-            colors[vertex] = 0;
+            couleurs[sommet] = couleur;
+            recherche_retour_arriere_openmp(recherche, sommet + 1, couleurs, profondeur + 1);
+            couleurs[sommet] = 0;
         }
     }
 
-    if (created_child_tasks) {
+    if (taches_enfants_creees) {
         /* taskwait synchronise les tâches enfants ; les accès partagés restent protégés séparément. */
 #pragma omp taskwait
     }
 }
 
-static bool write_gantt_csv(const char *path, const ParallelSearch *search,
-                            char *error, size_t error_capacity) {
-    FILE *file = fopen(path, "w");
-    if (file == NULL) {
-        snprintf(error, error_capacity, "Impossible d'écrire '%s': %s", path, strerror(errno));
+static bool ecrire_gantt_csv(const char *chemin, const RechercheParallele *recherche,
+                            char *erreur, size_t capacite_erreur) {
+    FILE *fichier = fopen(chemin, "w");
+    if (fichier == NULL) {
+        snprintf(erreur, capacite_erreur, "Impossible d'écrire '%s': %s", chemin, strerror(errno));
         return false;
     }
-    fprintf(file, "task_id,depth,thread_id,start_s,end_s,duration_s\n");
-    for (int i = 0; i < search->tasks_created; ++i) {
-        const TraceEvent *event = &search->events[i];
-        if (event->end_s >= event->start_s && event->start_s >= 0.0) {
-            fprintf(file, "%d,%d,%d,%.9f,%.9f,%.9f\n", event->task_id, event->depth,
-                    event->thread_id, event->start_s, event->end_s,
-                    event->end_s - event->start_s);
+    fprintf(fichier, "task_id,depth,thread_id,start_s,end_s,duration_s\n");
+    for (int indice = 0; indice < recherche->nombre_taches_creees; ++indice) {
+        const EvenementTrace *evenement = &recherche->evenements[indice];
+        if (evenement->fin_s >= evenement->debut_s && evenement->debut_s >= 0.0) {
+            fprintf(fichier, "%d,%d,%d,%.9f,%.9f,%.9f\n", evenement->id_tache, evenement->profondeur,
+                    evenement->id_fil, evenement->debut_s, evenement->fin_s,
+                    evenement->fin_s - evenement->debut_s);
         }
     }
-    if (fclose(file) != 0) {
-        set_error(error, error_capacity, "Erreur lors de la fermeture du fichier Gantt.");
+    if (fclose(fichier) != 0) {
+        definir_erreur(erreur, capacite_erreur, "Erreur lors de la fermeture du fichier Gantt.");
         return false;
     }
     return true;
 }
 
-static bool decide_parallel(const Graph *graph, int k, int threads, int task_depth,
-                            const char *gantt_path, int **colors_out,
-                            char *error, size_t error_capacity) {
-    if (k < 1 && graph->n != 0) {
+static bool decider_retour_arriere_openmp(const Graphe *graphe, int limite_couleurs, int nombre_fils, int profondeur_taches,
+                            const char *chemin_gantt, int **sortie_couleurs,
+                            char *erreur, size_t capacite_erreur) {
+    if (limite_couleurs < 1 && graphe->nb_sommets != 0) {
         return false;
     }
-    int *root_colors = (int *)calloc(graph->n == 0 ? 1 : graph->n, sizeof(*root_colors));
-    int *solution = (int *)calloc(graph->n == 0 ? 1 : graph->n, sizeof(*solution));
-    if (root_colors == NULL || solution == NULL) {
-        free(root_colors);
-        free(solution);
-        set_error(error, error_capacity, "Mémoire insuffisante pour le backtracking parallèle.");
+    int *couleurs_racine = (int *)calloc(graphe->nb_sommets == 0 ? 1 : graphe->nb_sommets, sizeof(*couleurs_racine));
+    int *couleurs_solution = (int *)calloc(graphe->nb_sommets == 0 ? 1 : graphe->nb_sommets, sizeof(*couleurs_solution));
+    if (couleurs_racine == NULL || couleurs_solution == NULL) {
+        free(couleurs_racine);
+        free(couleurs_solution);
+        definir_erreur(erreur, capacite_erreur, "Mémoire insuffisante pour la recherche par retour arrière OpenMP.");
         return false;
     }
-    if (graph->n == 0) {
-        free(root_colors);
-        *colors_out = solution;
+    if (graphe->nb_sommets == 0) {
+        free(couleurs_racine);
+        *sortie_couleurs = couleurs_solution;
         return true;
     }
 
-    ParallelSearch search;
-    memset(&search, 0, sizeof(search));
-    search.graph = graph;
-    search.k = k;
-    search.solution = solution;
-    search.task_depth = task_depth;
-    search.tracing = gantt_path != NULL;
-    search.error = error;
-    search.error_capacity = error_capacity;
-    if (search.tracing) {
-        search.events = (TraceEvent *)calloc(MAX_OPENMP_TASKS, sizeof(*search.events));
-        if (search.events == NULL) {
-            free(root_colors);
-            free(solution);
-            set_error(error, error_capacity, "Mémoire insuffisante pour les événements Gantt.");
+    RechercheParallele recherche;
+    memset(&recherche, 0, sizeof(recherche));
+    recherche.graphe = graphe;
+    recherche.limite_couleurs = limite_couleurs;
+    recherche.couleurs_solution = couleurs_solution;
+    recherche.profondeur_taches = profondeur_taches;
+    recherche.trace_active = chemin_gantt != NULL;
+    recherche.erreur = erreur;
+    recherche.capacite_erreur = capacite_erreur;
+    if (recherche.trace_active) {
+        recherche.evenements = (EvenementTrace *)calloc(MAX_TACHES_OPENMP, sizeof(*recherche.evenements));
+        if (recherche.evenements == NULL) {
+            free(couleurs_racine);
+            free(couleurs_solution);
+            definir_erreur(erreur, capacite_erreur, "Mémoire insuffisante pour les événements Gantt.");
             return false;
         }
-        for (int i = 0; i < MAX_OPENMP_TASKS; ++i) {
-            search.events[i].start_s = -1.0;
-            search.events[i].end_s = -1.0;
+        for (int indice = 0; indice < MAX_TACHES_OPENMP; ++indice) {
+            recherche.evenements[indice].debut_s = -1.0;
+            recherche.evenements[indice].fin_s = -1.0;
         }
     }
 
     omp_set_dynamic(0);
-    search.trace_start = omp_get_wtime();
-    /* Les tâches partagent le graphe et le résultat; root_colors sert uniquement à lancer la racine. */
-#pragma omp parallel num_threads(threads) shared(search, root_colors)
+    recherche.debut_trace_s = omp_get_wtime();
+    /* Les tâches partagent le graphe et le résultat; couleurs_racine sert à lancer la racine. */
+#pragma omp parallel num_threads(nombre_fils) shared(recherche, couleurs_racine)
     {
         /* Un seul thread crée la recherche initiale. */
 #pragma omp single
         {
-            search_parallel(&search, 0, root_colors, 0);
+            recherche_retour_arriere_openmp(&recherche, 0, couleurs_racine, 0);
             /* Attend les branches créées avant de quitter la région single. */
 #pragma omp taskwait
         }
     }
 
-    const bool found = search.solution_found != 0;
-    if (search.tracing && !write_gantt_csv(gantt_path, &search, error, error_capacity)) {
-        free(search.events);
-        free(root_colors);
-        free(solution);
+    const bool solution_trouvee = recherche.solution_trouvee != 0;
+    if (recherche.trace_active && !ecrire_gantt_csv(chemin_gantt, &recherche, erreur, capacite_erreur)) {
+        free(recherche.evenements);
+        free(couleurs_racine);
+        free(couleurs_solution);
         return false;
     }
-    free(search.events);
-    free(root_colors);
-    if (!found) {
-        free(solution);
+    free(recherche.evenements);
+    free(couleurs_racine);
+    if (!solution_trouvee) {
+        free(couleurs_solution);
         return false;
     }
-    *colors_out = solution;
+    *sortie_couleurs = couleurs_solution;
     return true;
 }
 
-static bool solve_chromatic(const Graph *graph, bool parallel, int threads, int task_depth,
-                            int **colors_out, int *chromatic_out,
-                            char *error, size_t error_capacity) {
-    if (graph->n == 0) {
-        *colors_out = (int *)calloc(1, sizeof(**colors_out));
-        *chromatic_out = 0;
-        return *colors_out != NULL;
+/* NOMBRE MINIMAL DE COULEURS
+ * Le glouton donne une borne haute ; teste K=1,2,... jusqu'à trouver une solution.
+ */
+static bool calculer_nombre_chromatique(const Graphe *graphe, bool parallele, int nombre_fils, int profondeur_taches,
+                            int **sortie_couleurs, int *sortie_nb_chromatique,
+                            char *erreur, size_t capacite_erreur) {
+    if (graphe->nb_sommets == 0) {
+        *sortie_couleurs = (int *)calloc(1, sizeof(**sortie_couleurs));
+        *sortie_nb_chromatique = 0;
+        return *sortie_couleurs != NULL;
     }
 
-    int *upper_colors = NULL;
-    const int upper = greedy_sequential(graph, &upper_colors);
-    if (upper < 0) {
-        set_error(error, error_capacity, "Mémoire insuffisante pour la borne gloutonne.");
+    int *couleurs_borne_superieure = NULL;
+    const int borne_superieure = glouton_sequentiel(graphe, &couleurs_borne_superieure);
+    if (borne_superieure < 0) {
+        definir_erreur(erreur, capacite_erreur, "Mémoire insuffisante pour la borne gloutonne.");
         return false;
     }
 
-    for (int k = 1; k <= upper; ++k) {
-        int *candidate = NULL;
-        const bool found = parallel
-            ? decide_parallel(graph, k, threads, task_depth, NULL, &candidate, error, error_capacity)
-            : decide_sequential(graph, k, &candidate);
-        if (found) {
-            free(upper_colors);
-            *colors_out = candidate;
-            *chromatic_out = k;
+    for (int limite_couleurs = 1; limite_couleurs <= borne_superieure; ++limite_couleurs) {
+        int *couleurs_candidates = NULL;
+        const bool solution_trouvee = parallele
+            ? decider_retour_arriere_openmp(graphe, limite_couleurs, nombre_fils, profondeur_taches, NULL, &couleurs_candidates, erreur, capacite_erreur)
+            : decider_retour_arriere_sequentiel(graphe, limite_couleurs, &couleurs_candidates);
+        if (solution_trouvee) {
+            free(couleurs_borne_superieure);
+            *sortie_couleurs = couleurs_candidates;
+            *sortie_nb_chromatique = limite_couleurs;
             return true;
         }
-        if (error != NULL && error_capacity > 0 && error[0] != '\0') {
-            free(upper_colors);
+        if (erreur != NULL && capacite_erreur > 0 && erreur[0] != '\0') {
+            free(couleurs_borne_superieure);
             return false;
         }
     }
 
     /* La coloration gloutonne valide garantit l'arrêt à la borne supérieure. */
-    *colors_out = upper_colors;
-    *chromatic_out = upper;
+    *sortie_couleurs = couleurs_borne_superieure;
+    *sortie_nb_chromatique = borne_superieure;
     return true;
 }
 
-static void free_result(SolveResult *result) {
-    free(result->colors);
-    memset(result, 0, sizeof(*result));
+static void liberer_resultat(ResultatResolution *resultat) {
+    free(resultat->couleurs);
+    memset(resultat, 0, sizeof(*resultat));
 }
 
-static bool solve_once(const Graph *graph, const char *mode, int threads, int task_depth,
-                       bool has_k, int requested_k, SolveResult *result,
-                       char *error, size_t error_capacity) {
-    memset(result, 0, sizeof(*result));
-    const bool is_parallel = strcmp(mode, "greedy-omp") == 0 || strcmp(mode, "exact-omp") == 0;
-    const bool is_exact = strcmp(mode, "exact-seq") == 0 || strcmp(mode, "exact-omp") == 0;
-    if (has_k && !is_exact) {
-        set_error(error, error_capacity, "L'option --k est réservée aux modes exact-seq et exact-omp.");
+static bool resoudre_une_fois(const Graphe *graphe, const char *mode, int nombre_fils, int profondeur_taches,
+                       bool limite_k_presente, int limite_k_demandee, ResultatResolution *resultat,
+                       char *erreur, size_t capacite_erreur) {
+    memset(resultat, 0, sizeof(*resultat));
+    /* SÉLECTION DU MODE : le nom choisi lance l'algorithme glouton ou exact. */
+    const bool est_parallele = strcmp(mode, "greedy-omp") == 0 || strcmp(mode, "exact-omp") == 0;
+    const bool est_exact = strcmp(mode, "exact-seq") == 0 || strcmp(mode, "exact-omp") == 0;
+    if (limite_k_presente && !est_exact) {
+        definir_erreur(erreur, capacite_erreur, "L'option --k est réservée aux modes exact-seq et exact-omp.");
         return false;
     }
 
-    if (has_k) {
-        result->decision_mode = true;
-        result->colorable = is_parallel
-            ? decide_parallel(graph, requested_k, threads, task_depth, NULL, &result->colors,
-                              error, error_capacity)
-            : decide_sequential(graph, requested_k, &result->colors);
-        if (!result->colorable && error != NULL && error_capacity > 0 && error[0] != '\0') {
+    if (limite_k_presente) {
+        resultat->mode_decision = true;
+        resultat->coloriable = est_parallele
+            ? decider_retour_arriere_openmp(graphe, limite_k_demandee, nombre_fils, profondeur_taches, NULL, &resultat->couleurs,
+                              erreur, capacite_erreur)
+            : decider_retour_arriere_sequentiel(graphe, limite_k_demandee, &resultat->couleurs);
+        if (!resultat->coloriable && erreur != NULL && capacite_erreur > 0 && erreur[0] != '\0') {
             return false;
         }
-        result->chromatic_number = requested_k;
+        resultat->nb_chromatique = limite_k_demandee;
         return true;
     }
 
-    result->decision_mode = false;
+    resultat->mode_decision = false;
     if (strcmp(mode, "greedy-seq") == 0) {
-        result->chromatic_number = greedy_sequential(graph, &result->colors);
+        resultat->nb_chromatique = glouton_sequentiel(graphe, &resultat->couleurs);
     } else if (strcmp(mode, "greedy-omp") == 0) {
-        result->chromatic_number = greedy_openmp(graph, threads, &result->colors);
+        resultat->nb_chromatique = glouton_openmp(graphe, nombre_fils, &resultat->couleurs);
     } else {
-        result->colorable = solve_chromatic(graph, is_parallel, threads, task_depth,
-                                            &result->colors, &result->chromatic_number,
-                                            error, error_capacity);
-        return result->colorable;
+        resultat->coloriable = calculer_nombre_chromatique(graphe, est_parallele, nombre_fils, profondeur_taches,
+                                            &resultat->couleurs, &resultat->nb_chromatique,
+                                            erreur, capacite_erreur);
+        return resultat->coloriable;
     }
-    result->colorable = result->chromatic_number >= 0;
-    if (!result->colorable) {
-        set_error(error, error_capacity, "Mémoire insuffisante pendant le coloriage glouton.");
+    resultat->coloriable = resultat->nb_chromatique >= 0;
+    if (!resultat->coloriable) {
+        definir_erreur(erreur, capacite_erreur, "Mémoire insuffisante pendant le coloriage glouton.");
         return false;
     }
     return true;
 }
 
-static bool write_trace_after_solve(const Graph *graph, int chromatic_number,
-                                    const char *path, int threads,
-                                    char *error, size_t error_capacity) {
-    int trace_k = chromatic_number > 1 ? chromatic_number - 1 : 1;
-    int *discard = NULL;
-    bool found = decide_parallel(graph, trace_k, threads, 2, path, &discard, error, error_capacity);
-    free(discard);
-    if (error != NULL && error_capacity > 0 && error[0] != '\0') {
+static bool ecrire_trace_apres_resolution(const Graphe *graphe, int nb_chromatique,
+                                    const char *chemin, int nombre_fils,
+                                    char *erreur, size_t capacite_erreur) {
+    int limite_k_trace = nb_chromatique > 1 ? nb_chromatique - 1 : 1;
+    int *couleurs_temporaires = NULL;
+    bool solution_trouvee = decider_retour_arriere_openmp(graphe, limite_k_trace, nombre_fils, 2, chemin, &couleurs_temporaires, erreur, capacite_erreur);
+    free(couleurs_temporaires);
+    if (erreur != NULL && capacite_erreur > 0 && erreur[0] != '\0') {
         return false;
     }
-    (void)found;
+    (void)solution_trouvee;
     return true;
 }
 
-static bool parse_positive_int(const char *text, int minimum, int maximum, int *value) {
-    char *end = NULL;
+static bool lire_entier_positif(const char *texte, int minimum, int maximum, int *valeur) {
+    char *fin_texte = NULL;
     errno = 0;
-    long parsed = strtol(text, &end, 10);
-    if (errno != 0 || end == text || *end != '\0' || parsed < minimum || parsed > maximum) {
+    long valeur_lue = strtol(texte, &fin_texte, 10);
+    if (errno != 0 || fin_texte == texte || *fin_texte != '\0' || valeur_lue < minimum || valeur_lue > maximum) {
         return false;
     }
-    *value = (int)parsed;
+    *valeur = (int)valeur_lue;
     return true;
 }
 
-static void print_usage(const char *program) {
+static void afficher_aide(const char *nom_programme) {
     fprintf(stderr,
         "Usage : %s GRAPHE MODE [--threads N] [--task-depth 1..4] [--repeat N] [--batch N] [--warmup N] [--k K] [--gantt CSV] [--json]\n"
         "Modes : greedy-seq, greedy-omp, exact-seq, exact-omp\n",
-        program);
+        nom_programme);
 }
 
-int main(int argc, char **argv) {
-    if (argc < 3) {
-        print_usage(argv[0]);
+int main(int nombre_arguments, char **arguments) {
+    if (nombre_arguments < 3) {
+        afficher_aide(arguments[0]);
         return 2;
     }
 
-    const char *graph_path = argv[1];
-    const char *mode = argv[2];
+    const char *chemin_graphe = arguments[1];
+    const char *mode = arguments[2];
     if (strcmp(mode, "greedy-seq") != 0 && strcmp(mode, "greedy-omp") != 0 &&
         strcmp(mode, "exact-seq") != 0 && strcmp(mode, "exact-omp") != 0) {
-        print_usage(argv[0]);
+        afficher_aide(arguments[0]);
         return 2;
     }
 
-    int threads = 1;
-    int task_depth = DEFAULT_TASK_DEPTH;
-    int repeat = 1;
-    int batch = 1;
-    int warmup = 0;
-    int requested_k = 0;
-    bool has_k = false;
-    bool json_output = false;
-    const char *gantt_path = NULL;
-    for (int i = 3; i < argc; ++i) {
-        if (strcmp(argv[i], "--threads") == 0 && i + 1 < argc) {
-            if (!parse_positive_int(argv[++i], 1, 256, &threads)) {
+    int nombre_fils = 1;
+    int profondeur_taches = PROFONDEUR_TACHES_DEFAUT;
+    int repetitions = 1;
+    int taille_lot = 1;
+    int nombre_echauffements = 0;
+    int limite_k_demandee = 0;
+    bool limite_k_presente = false;
+    bool sortie_json = false;
+    const char *chemin_gantt = NULL;
+    for (int indice = 3; indice < nombre_arguments; ++indice) {
+        if (strcmp(arguments[indice], "--threads") == 0 && indice + 1 < nombre_arguments) {
+            if (!lire_entier_positif(arguments[++indice], 1, 256, &nombre_fils)) {
                 fprintf(stderr, "--threads doit être compris entre 1 et 256.\n");
                 return 2;
             }
-        } else if (strcmp(argv[i], "--task-depth") == 0 && i + 1 < argc) {
-            if (!parse_positive_int(argv[++i], 1, 4, &task_depth)) {
+        } else if (strcmp(arguments[indice], "--task-depth") == 0 && indice + 1 < nombre_arguments) {
+            if (!lire_entier_positif(arguments[++indice], 1, 4, &profondeur_taches)) {
                 fprintf(stderr, "--task-depth doit être compris entre 1 et 4.\n");
                 return 2;
             }
-        } else if (strcmp(argv[i], "--repeat") == 0 && i + 1 < argc) {
-            if (!parse_positive_int(argv[++i], 1, 100, &repeat)) {
+        } else if (strcmp(arguments[indice], "--repeat") == 0 && indice + 1 < nombre_arguments) {
+            if (!lire_entier_positif(arguments[++indice], 1, 100, &repetitions)) {
                 fprintf(stderr, "--repeat doit être compris entre 1 et 100.\n");
                 return 2;
             }
-        } else if (strcmp(argv[i], "--batch") == 0 && i + 1 < argc) {
-            if (!parse_positive_int(argv[++i], 1, 1000000, &batch)) {
+        } else if (strcmp(arguments[indice], "--batch") == 0 && indice + 1 < nombre_arguments) {
+            if (!lire_entier_positif(arguments[++indice], 1, 1000000, &taille_lot)) {
                 fprintf(stderr, "--batch doit être compris entre 1 et 1000000.\n");
                 return 2;
             }
-        } else if (strcmp(argv[i], "--warmup") == 0 && i + 1 < argc) {
-            if (!parse_positive_int(argv[++i], 0, 20, &warmup)) {
+        } else if (strcmp(arguments[indice], "--warmup") == 0 && indice + 1 < nombre_arguments) {
+            if (!lire_entier_positif(arguments[++indice], 0, 20, &nombre_echauffements)) {
                 fprintf(stderr, "--warmup doit être compris entre 0 et 20.\n");
                 return 2;
             }
-        } else if (strcmp(argv[i], "--k") == 0 && i + 1 < argc) {
-            if (!parse_positive_int(argv[++i], 1, INT_MAX, &requested_k)) {
+        } else if (strcmp(arguments[indice], "--k") == 0 && indice + 1 < nombre_arguments) {
+            if (!lire_entier_positif(arguments[++indice], 1, INT_MAX, &limite_k_demandee)) {
                 fprintf(stderr, "--k doit être un entier positif.\n");
                 return 2;
             }
-            has_k = true;
-        } else if (strcmp(argv[i], "--gantt") == 0 && i + 1 < argc) {
-            gantt_path = argv[++i];
-        } else if (strcmp(argv[i], "--json") == 0) {
-            json_output = true;
+            limite_k_presente = true;
+        } else if (strcmp(arguments[indice], "--gantt") == 0 && indice + 1 < nombre_arguments) {
+            chemin_gantt = arguments[++indice];
+        } else if (strcmp(arguments[indice], "--json") == 0) {
+            sortie_json = true;
         } else {
-            fprintf(stderr, "Option inconnue ou sans valeur: %s\n", argv[i]);
-            print_usage(argv[0]);
+            fprintf(stderr, "Option inconnue ou sans valeur: %s\n", arguments[indice]);
+            afficher_aide(arguments[0]);
             return 2;
         }
     }
-    if (gantt_path != NULL && (strcmp(mode, "exact-omp") != 0 || has_k)) {
+    if (chemin_gantt != NULL && (strcmp(mode, "exact-omp") != 0 || limite_k_presente)) {
         fprintf(stderr, "--gantt exige exact-omp sans option --k.\n");
         return 2;
     }
 
-    Graph graph = {0, 0, NULL};
-    char error[512] = {0};
-    if (!graph_load(graph_path, &graph, error, sizeof(error))) {
-        fprintf(stderr, "%s\n", error);
+    Graphe graphe = {0, 0, NULL};
+    char erreur[512] = {0};
+    if (!charger_graphe(chemin_graphe, &graphe, erreur, sizeof(erreur))) {
+        fprintf(stderr, "%s\n", erreur);
         return 1;
     }
 
-    double *times = (double *)calloc((size_t)repeat, sizeof(*times));
-    if (times == NULL) {
+    double *durees = (double *)calloc((size_t)repetitions, sizeof(*durees));
+    if (durees == NULL) {
         fprintf(stderr, "Mémoire insuffisante pour les mesures.\n");
-        graph_free(&graph);
+        liberer_graphe(&graphe);
         return 1;
     }
 
     omp_set_dynamic(0);
-    SolveResult last = {0};
-    for (int i = 0; i < warmup; ++i) {
-        SolveResult warm_batch = {0};
-        for (int b = 0; b < batch; ++b) {
-            SolveResult warm = {0};
-            error[0] = '\0';
-            if (!solve_once(&graph, mode, threads, task_depth, has_k, requested_k,
-                            &warm, error, sizeof(error))) {
-                fprintf(stderr, "Échauffement: %s\n", error[0] ? error : "échec du solveur");
-                free_result(&warm);
-                free_result(&warm_batch);
-                free(times);
-                graph_free(&graph);
+    ResultatResolution dernier_resultat = {0};
+    for (int indice = 0; indice < nombre_echauffements; ++indice) {
+        ResultatResolution resultat_echauffement_lot = {0};
+        for (int indice_lot = 0; indice_lot < taille_lot; ++indice_lot) {
+            ResultatResolution resultat_echauffement = {0};
+            erreur[0] = '\0';
+            if (!resoudre_une_fois(&graphe, mode, nombre_fils, profondeur_taches, limite_k_presente, limite_k_demandee,
+                            &resultat_echauffement, erreur, sizeof(erreur))) {
+                fprintf(stderr, "Échauffement: %s\n", erreur[0] ? erreur : "échec du solveur");
+                liberer_resultat(&resultat_echauffement);
+                liberer_resultat(&resultat_echauffement_lot);
+                free(durees);
+                liberer_graphe(&graphe);
                 return 1;
             }
-            free_result(&warm_batch);
-            warm_batch = warm;
+            liberer_resultat(&resultat_echauffement_lot);
+            resultat_echauffement_lot = resultat_echauffement;
         }
-        free_result(&warm_batch);
+        liberer_resultat(&resultat_echauffement_lot);
     }
 
-    for (int i = 0; i < repeat; ++i) {
-        SolveResult batch_last = {0};
-        const double start = omp_get_wtime();
-        for (int b = 0; b < batch; ++b) {
-            SolveResult current = {0};
-            error[0] = '\0';
-            if (!solve_once(&graph, mode, threads, task_depth, has_k, requested_k,
-                            &current, error, sizeof(error))) {
-                fprintf(stderr, "Calcul: %s\n", error[0] ? error : "échec du solveur");
-                free_result(&current);
-                free_result(&batch_last);
-                free_result(&last);
-                free(times);
-                graph_free(&graph);
+    for (int indice = 0; indice < repetitions; ++indice) {
+        ResultatResolution dernier_resultat_lot = {0};
+        const double debut_mesure = omp_get_wtime();
+        for (int indice_lot = 0; indice_lot < taille_lot; ++indice_lot) {
+            ResultatResolution resultat_courant = {0};
+            erreur[0] = '\0';
+            if (!resoudre_une_fois(&graphe, mode, nombre_fils, profondeur_taches, limite_k_presente, limite_k_demandee,
+                            &resultat_courant, erreur, sizeof(erreur))) {
+                fprintf(stderr, "Calcul: %s\n", erreur[0] ? erreur : "échec du solveur");
+                liberer_resultat(&resultat_courant);
+                liberer_resultat(&dernier_resultat_lot);
+                liberer_resultat(&dernier_resultat);
+                free(durees);
+                liberer_graphe(&graphe);
                 return 1;
             }
-            free_result(&batch_last);
-            batch_last = current;
+            liberer_resultat(&dernier_resultat_lot);
+            dernier_resultat_lot = resultat_courant;
         }
-        times[i] = (omp_get_wtime() - start) / (double)batch;
-        free_result(&last);
-        last = batch_last;
+        durees[indice] = (omp_get_wtime() - debut_mesure) / (double)taille_lot;
+        liberer_resultat(&dernier_resultat);
+        dernier_resultat = dernier_resultat_lot;
     }
 
-    if (gantt_path != NULL && !write_trace_after_solve(&graph, last.chromatic_number,
-                                                        gantt_path, threads, error, sizeof(error))) {
-        fprintf(stderr, "%s\n", error[0] ? error : "Échec de la journalisation Gantt.");
-        free_result(&last);
-        free(times);
-        graph_free(&graph);
+    if (chemin_gantt != NULL && !ecrire_trace_apres_resolution(&graphe, dernier_resultat.nb_chromatique,
+                                                        chemin_gantt, nombre_fils, erreur, sizeof(erreur))) {
+        fprintf(stderr, "%s\n", erreur[0] ? erreur : "Échec de la journalisation Gantt.");
+        liberer_resultat(&dernier_resultat);
+        free(durees);
+        liberer_graphe(&graphe);
         return 1;
     }
 
-    if (json_output) {
-        printf("{\"mode\":\"%s\",\"vertices\":%zu,\"edges\":%zu,", mode, graph.n, graph.m);
-        if (has_k) {
-            printf("\"k\":%d,\"colorable\":%s,", requested_k,
-                   last.colorable ? "true" : "false");
-            if (last.colorable) {
+    if (sortie_json) {
+        printf("{\"mode\":\"%s\",\"vertices\":%zu,\"edges\":%zu,", mode, graphe.nb_sommets, graphe.nb_aretes);
+        if (limite_k_presente) {
+            printf("\"k\":%d,\"colorable\":%s,", limite_k_demandee,
+                   dernier_resultat.coloriable ? "true" : "false");
+            if (dernier_resultat.coloriable) {
                 printf("\"solution_valid\":%s,\"colors\":[",
-                       coloring_is_valid(&graph, last.colors, requested_k) ? "true" : "false");
+                       coloration_valide(&graphe, dernier_resultat.couleurs, limite_k_demandee) ? "true" : "false");
             } else {
                 printf("\"solution_valid\":null,\"colors\":null");
             }
         } else {
             printf("\"chromatic_number\":%d,\"solution_valid\":%s,\"colors\":[",
-                   last.chromatic_number,
-                   coloring_is_valid(&graph, last.colors, last.chromatic_number) ? "true" : "false");
+                   dernier_resultat.nb_chromatique,
+                   coloration_valide(&graphe, dernier_resultat.couleurs, dernier_resultat.nb_chromatique) ? "true" : "false");
         }
-        if (last.colors != NULL) {
-            for (size_t i = 0; i < graph.n; ++i) {
-                printf("%s%d", i == 0 ? "" : ",", last.colors[i]);
+        if (dernier_resultat.couleurs != NULL) {
+            for (size_t indice = 0; indice < graphe.nb_sommets; ++indice) {
+                printf("%s%d", indice == 0 ? "" : ",", dernier_resultat.couleurs[indice]);
             }
             printf("]");
         }
         printf(",\"seconds\":[");
-        for (int i = 0; i < repeat; ++i) {
-            printf("%s%.9f", i == 0 ? "" : ",", times[i]);
+        for (int indice = 0; indice < repetitions; ++indice) {
+            printf("%s%.9f", indice == 0 ? "" : ",", durees[indice]);
         }
-        printf("],\"threads\":%d,\"task_depth\":%d,\"batch\":%d}\n", threads, task_depth, batch);
+        printf("],\"threads\":%d,\"task_depth\":%d,\"batch\":%d}\n", nombre_fils, profondeur_taches, taille_lot);
     } else {
-        if (has_k && !last.colorable) {
-            printf("Aucune coloration possible avec %d couleur%s.\n", requested_k,
-                   requested_k > 1 ? "s" : "");
-        } else if (last.colors == NULL || graph.n == 0) {
+        if (limite_k_presente && !dernier_resultat.coloriable) {
+            printf("Aucune coloration possible avec %d couleur%s.\n", limite_k_demandee,
+                   limite_k_demandee > 1 ? "s" : "");
+        } else if (dernier_resultat.couleurs == NULL || graphe.nb_sommets == 0) {
             puts("Coloration obtenue : graphe vide.");
         } else {
             printf("Coloration obtenue : ");
-            for (size_t i = 0; i < graph.n; ++i) {
-                printf("%sv%zu=%d", i == 0 ? "" : ", ", i + 1, last.colors[i]);
+            for (size_t indice = 0; indice < graphe.nb_sommets; ++indice) {
+                printf("%sv%zu=%d", indice == 0 ? "" : ", ", indice + 1, dernier_resultat.couleurs[indice]);
             }
             putchar('\n');
         }
-        if (has_k) {
-            if (last.colorable) {
+        if (limite_k_presente) {
+            if (dernier_resultat.coloriable) {
                 printf("Nombre de couleurs utilisées : %d (test de décision pour K=%d).\n",
-                       requested_k, requested_k);
+                       limite_k_demandee, limite_k_demandee);
             }
         } else if (strcmp(mode, "greedy-seq") == 0 || strcmp(mode, "greedy-omp") == 0) {
             printf("Nombre de couleurs utilisées : %d (coloration gloutonne).\n",
-                   last.chromatic_number);
+                   dernier_resultat.nb_chromatique);
             puts("Le nombre chromatique n'est pas certifié par la méthode gloutonne.");
         } else {
-            printf("Nombre de couleurs utilisées : %d.\n", last.chromatic_number);
-            printf("Nombre chromatique χ(G) = %d.\n", last.chromatic_number);
+            printf("Nombre de couleurs utilisées : %d.\n", dernier_resultat.nb_chromatique);
+            printf("Nombre chromatique χ(G) = %d.\n", dernier_resultat.nb_chromatique);
         }
-        double mean_seconds = 0.0;
-        for (int i = 0; i < repeat; ++i) {
-            mean_seconds += times[i];
+        double duree_moyenne = 0.0;
+        for (int indice = 0; indice < repetitions; ++indice) {
+            duree_moyenne += durees[indice];
         }
-        mean_seconds /= (double)repeat;
-        printf("Temps d'exécution : %.6f s\n", mean_seconds);
+        duree_moyenne /= (double)repetitions;
+        printf("Temps d'exécution : %.6f s\n", duree_moyenne);
     }
 
-    free_result(&last);
-    free(times);
-    graph_free(&graph);
+    liberer_resultat(&dernier_resultat);
+    free(durees);
+    liberer_graphe(&graphe);
     return 0;
 }

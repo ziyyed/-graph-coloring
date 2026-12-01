@@ -10,6 +10,9 @@ data/generated/*
 !data/generated/exact/
 data/generated/exact/*
 !data/generated/exact/g20.txt
+!data/generated/exact/g24.txt
+!data/generated/exact/g30.txt
+!data/generated/exact/g36.txt
 
 # Temporary traces, logs and rendering previews
 results/tmp/

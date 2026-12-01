@@ -5,6 +5,7 @@
 \usepackage{xcolor}
 \usepackage{amsmath,amssymb}
 \setcounter{secnumdepth}{-\maxdimen} % remove section numbering
+\setcounter{tocdepth}{2}
 \usepackage{iftex}
 \ifPDFTeX
   \usepackage[T1]{fontenc}
@@ -38,10 +39,12 @@
 \usepackage{longtable,booktabs,array}
 \usepackage{caption}
 \captionsetup[table]{skip=6pt}
+\captionsetup[figure]{skip=5pt,font=small,labelfont=bf,justification=centering}
 \newcounter{none} % for unnumbered tables
 \usepackage{calc} % for calculating minipage widths
 % Correct order of tables after \paragraph or \subparagraph
 \usepackage{etoolbox}
+\usepackage{needspace}
 \makeatletter
 \patchcmd\longtable{\par}{\if@noskipsec\mbox{}\fi\par}{}{}
 \makeatother
@@ -126,8 +129,13 @@
 \titlespacing*{\section}{0pt}{16pt}{7pt}
 \titlespacing*{\subsection}{0pt}{12pt}{5pt}
 \titlespacing*{\subsubsection}{0pt}{9pt}{4pt}
+\pretocmd{\section}{\Needspace{5\baselineskip}}{}{}
+\pretocmd{\subsection}{\Needspace{3\baselineskip}}{}{}
 \setlength{\parindent}{0pt}
 \setlength{\parskip}{5pt plus 1pt minus 1pt}
+\clubpenalty=10000
+\widowpenalty=10000
+\displaywidowpenalty=10000
 \renewcommand{\arraystretch}{1.12}
 \setlength{\tabcolsep}{4pt}
 \setlength{\LTpre}{6pt}
@@ -148,7 +156,7 @@
   \renewcommand{\headrulewidth}{0.35pt}
   \renewcommand{\footrulewidth}{0pt}
 }
-\hypersetup{pdftitle={Le coloriage de graphes},pdfauthor={Zied Chouk, Chayma Hakouna et Wirak},pdfsubject={Algorithmes séquentiels et parallélisation OpenMP}}
+\hypersetup{pdftitle={Le coloriage de graphes},pdfauthor={Zied Chouk, Chayma Hakouna et Wirak Jemli},pdfsubject={Algorithmes séquentiels et parallélisation OpenMP}}
 
 \author{}
 \date{}
@@ -168,7 +176,7 @@
 \vfill
 {\large Complexité algorithmique \quad | \quad Calcul parallèle et distribué\par}
 \vspace{1.2cm}
-{\large Zied Chouk, Chayma Hakouna et Wirak\par}
+{\large Zied Chouk, Chayma Hakouna et Wirak Jemli\par}
 \vspace{0.6cm}
 Année universitaire 2026-2027\par
 Mahdia, 29 novembre 2026\par
@@ -176,44 +184,19 @@ Mahdia, 29 novembre 2026\par
 \end{titlepage}
 \pagenumbering{arabic}
 \setcounter{page}{1}
-\section{Résumé}\label{ruxe9sumuxe9}
+\section*{Résumé}\label{ruxe9sumuxe9}
 
-Nous étudions deux façons de colorier un graphe :
-l\textquotesingle algorithme glouton, qui construit rapidement une
-solution valide, et le backtracking, qui teste les nombres de couleurs
-dans l\textquotesingle ordre croissant afin de trouver le minimum. Les
-quatre versions C comparées sont séquentielles ou parallèles avec
-OpenMP. Les mesures montrent que la répartition des voisins suffit
-rarement à compenser les synchronisations du glouton, tandis que les
-tâches du backtracking réduisent le temps sur plusieurs instances
-exactes.
+Nous étudions deux façons de colorier un graphe : l\textquotesingle
+algorithme glouton, qui construit rapidement une solution valide, et le
+retour arrière (backtracking), qui teste les nombres de couleurs dans
+l\textquotesingle ordre croissant afin de trouver le minimum. Les quatre
+versions C comparées sont séquentielles ou parallèles avec OpenMP. Les
+mesures montrent que la répartition des voisins suffit rarement à
+compenser les synchronisations du glouton, tandis que les tâches du
+retour arrière réduisent le temps sur plusieurs instances exactes.
 
-\section{Sommaire}\label{sommaire}
-
-\begin{itemize}
-\item
-  1. Définitions et notions fondamentales
-\item
-  2. Présentation du problème
-\item
-  3. Exemple simple
-\item
-  4. Exemple réel d'application
-\item
-  5. Démarche de résolution
-\item
-  6. Algorithme et pseudo-code
-\item
-  7. Analyse détaillée de la complexité
-\item
-  8. Implémentation séquentielle en C
-\item
-  9. Parallélisation du coloriage de graphes avec OpenMP
-\item
-  10. Étude expérimentale et analyse des performances
-\item
-  11. Conclusion
-\end{itemize}
+\renewcommand{\contentsname}{Sommaire}
+\tableofcontents
 
 \clearpage
 
@@ -260,7 +243,7 @@ et une borne supérieure; elle ne prouve pas que cette borne est
 minimale.
 
 Le problème est difficile parce qu\textquotesingle une décision de
-couleur restreint les choix des sommets suivants. Le backtracking peut
+couleur restreint les choix des sommets suivants. Le retour arrière peut
 devoir examiner un grand nombre de combinaisons avant de trouver une
 solution ou de prouver qu\textquotesingle aucune
 n\textquotesingle existe.
@@ -274,9 +257,16 @@ Nous prenons le cycle impair \(C_5\). Ses sommets sont \(V=\{v_1,v_2,v_3,v_4,v_5
 E=\{(v_1,v_2),(v_2,v_3),(v_3,v_4),(v_4,v_5),(v_5,v_1)\}.
 \]
 
-\includegraphics[width=5in,height=3.77698in]{../results/figures/cycle5_colore.png}
+La figure~\ref{fig:cycle-cinq} montre le conflit de fermeture : après
+l\textquotesingle alternance des deux premières couleurs, la dernière
+arête impose une troisième couleur à \(v_5\).
 
-\emph{C₅ colorié avec trois couleurs.}
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=5in,height=3.77698in]{../results/figures/cycle5_colore.png}
+\caption{Coloration propre de \(C_5\) avec trois couleurs. Les extrémités de chaque arête portent des couleurs différentes.}
+\label{fig:cycle-cinq}
+\end{figure}
 
 \textbf{Tableau 1 : Contrôle de chaque arête pour la coloration
 (1,2,1,2,3)}
@@ -358,9 +348,16 @@ de données), (Algorithmique, Systèmes), (Bases de données, Systèmes),
 (Bases de données, Mathématiques), (Systèmes, Réseaux), (Mathématiques,
 Intelligence artificielle) et (Réseaux, Intelligence artificielle).
 
-\includegraphics[width=5in,height=3.7902in]{../results/figures/exam_schedule.png}
+La figure~\ref{fig:examens} représente chaque examen par un sommet et
+chaque conflit par une arête; les sommets de même couleur peuvent être
+placés dans le même créneau.
 
-\emph{Graphe de conflits des examens et créneaux attribués.}
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=5in,height=3.7902in]{../results/figures/exam_schedule.png}
+\caption{Graphe de conflits des examens et créneaux attribués.}
+\label{fig:examens}
+\end{figure}
 
 Les trois créneaux regroupent respectivement Algorithmique,
 Mathématiques et Réseaux; Bases de données et Intelligence artificielle;
@@ -389,7 +386,7 @@ de la capacité des salles.
 
 Pour l\textquotesingle exemple des examens, les examens sont les sommets
 et les étudiants communs déterminent les arêtes. Le glouton donne
-rapidement un horaire valide; le backtracking peut ensuite vérifier si
+rapidement un horaire valide; le retour arrière peut ensuite vérifier si
 moins de créneaux suffisent. Le contrôle porte sur chaque arête, et la
 qualité se mesure au nombre de créneaux.
 
@@ -464,7 +461,7 @@ l\textquotesingle extrémité déjà coloriée. La coloration obtenue (1, 2,
 ses voisins v₁ et v₄ portent ces couleurs.
 
 \subsection{6.2 Principe exact par
-backtracking}\label{principe-exact-par-backtracking}
+retour arrière}\label{principe-exact-par-backtracking}
 
 Le solveur répond d\textquotesingle abord à une question précise :
 existe-t-il une coloration propre avec au plus K couleurs ? Pendant la
@@ -506,12 +503,18 @@ pourquoi les deux choix possibles pour v₁ échouent avec K=2. Dans la
 trace ci-dessous, les tuples donnent les couleurs de v₁ à v₅; un sommet
 non encore atteint reste à 0.
 
-\includegraphics[width=5.9in,height=3.47059in]{../results/figures/arbre_backtracking_c5_k2.png}
+La figure~\ref{fig:arbre-cinq-k2} visualise les deux branches initiales
+et leurs impasses; la trace qui suit détaille les retours successifs.
 
-\emph{Les deux choix initiaux échouent pour K=2 sur C₅.}
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=5.9in,height=3.47059in]{../results/figures/arbre_backtracking_c5_k2.png}
+\caption{Arbre de recherche sur \(C_5\) : les deux choix initiaux échouent pour \(K=2\).}
+\label{fig:arbre-cinq-k2}
+\end{figure}
 
 \newpage
-\textbf{Tableau 4 : Trace du backtracking sur le cycle C₅}
+\textbf{Tableau 4 : Trace du retour arrière sur le cycle C₅}
 
 {\def\LTcaptype{none} % do not increment counter
 \begin{longtable}[]{@{}
@@ -555,7 +558,7 @@ premier appel. Les affectations sont conservées : (1, 2, 1, 2, 3). \\
 
 Les tests K=1 et K=2 échouent, tandis qu\textquotesingle une solution
 existe pour K=3. Le glouton a fourni cette borne supérieure de 3; le
-backtracking établit qu\textquotesingle aucune coloration à moins de
+retour arrière établit qu\textquotesingle aucune coloration à moins de
 trois couleurs n\textquotesingle existe. Ainsi, χ(C₅)=3.
 
 \subsection{6.4 Rôle de la fonction de
@@ -596,84 +599,75 @@ couleurs obtenu. Il ne revient pas modifier ce choix.
 difficile}\label{pourquoi-le-coloriage-est-difficile}
 
 Pour K≥3, la décision est NP-complète. L\textquotesingle arbre du
-backtracking peut contenir jusqu\textquotesingle à K choix pour chacun
+retour arrière peut contenir jusqu\textquotesingle à K choix pour chacun
 des n sommets, et déterminer χ(G) répète les tests pour plusieurs
 valeurs de K. Le nombre de cas à examiner croît exponentiellement dans
 le pire cas.
 
-\section{7. Analyse détaillée de la
-complexité}\label{analyse-duxe9tailluxe9e-de-la-complexituxe9}
+\section{7. Analyse détaillée de la complexité}\label{analyse-complexite}
 
-Nous notons n=\textbar V\textbar{} le nombre de sommets et
-m=\textbar E\textbar{} le nombre d\textquotesingle arêtes. La matrice
-d\textquotesingle adjacence comporte n² cases et occupe Θ(n²) espace. Le
-coût ci-dessous inclut le balayage des lignes de la matrice réalisé par
-le programme.
+Nous notons \(n=|V|\) le nombre de sommets, \(m=|E|\) le nombre d'arêtes, \(K\) la limite de couleurs d'un test de décision, \(\chi(G)\) le nombre chromatique, \(P\) le nombre de threads et \(Q\) le nombre de tâches OpenMP créées. Le programme stocke le graphe dans une matrice de \(n^2\) cases : cette représentation occupe \(\Theta(n^2)\) mémoire. Comme les algorithmes parcourent des lignes complètes, leur coût dépend de \(n\), même lorsque \(m\) est petit.
 
-\textbf{Tableau 5 : Temps et espace sous représentation par matrice
-d\textquotesingle adjacence}
+\subsection{7.1 Coût des deux variantes gloutonnes}
+
+Les deux variantes allouent un tableau de couleurs et un tableau de marques de taille au plus \(n+1\). Pour chacun des \(n\) sommets, elles parcourent les \(n\) cases de sa ligne afin de repérer les voisins déjà coloriés. Le choix de la plus petite couleur disponible examine au plus \(n\) marques supplémentaires. Initialiser les tableaux coûte \(\Theta(n)\); les balayages dominent ensuite, soit \(n\times n\). Ainsi, pour un graphe non vide, le glouton séquentiel coûte \(\Theta(n^2)\) dans le meilleur, le cas moyen et le pire cas. Son espace auxiliaire est \(\Theta(n)\), en plus de la matrice \(\Theta(n^2)\).
+
+Le glouton OpenMP conserve la dépendance entre sommets : il termine le sommet \(v\) avant de commencer \(v+1\). Il répartit seulement les \(n\) colonnes de la ligne courante entre \(P\) threads. Son travail total reste \(\Theta(n^2)\). Dans le code, un thread efface les \(n+1\) marques avant chaque sommet, et le thread unique cherche la première marque libre; ces opérations séquentielles coûtent jusqu'à \(\Theta(n^2)\). Le temps comprend donc le travail séquentiel \(\Theta(n^2)\), le balayage idéal \(\Theta(n^2/P)\), environ \(n\) rondes de barrières et jusqu'à \(m\) écritures atomiques :
+\[
+T_P=\Theta(n^2+n^2/P)+O(nH(P)+mA(P)),
+\]
+où \(H(P)\) est le coût d'une synchronisation de ronde et \(A(P)\) celui d'une écriture atomique. Le terme séquentiel empêche un gain asymptotique proportionnel à \(P\). L'espace auxiliaire reste \(\Theta(n+P)\) : les tableaux sont partagés, sans copie complète par thread, auxquels s'ajoute la mémoire de l'équipe OpenMP.
+
+\subsection{7.2 Décision exacte pour une limite \(K\)}
+
+La recherche récursive a au plus \(n\) niveaux. À chaque niveau, elle essaie les couleurs de 1 à \(K\). La fonction de validité inspecte la ligne du sommet dans la matrice et s'arrête dès qu'elle trouve un voisin de même couleur; un contrôle coûte donc entre \(\Theta(1)\) et \(\Theta(n)\), et coûte \(\Theta(n)\) si la couleur est admissible.
+
+Dans le meilleur cas d'un test infaisable, un conflit peut être trouvé après les premières affectations; l'initialisation du tableau impose alors \(\Theta(n)\). Un test faisable atteint les \(n\) sommets. Sur son chemin de recherche, chaque couleur retenue exige le balayage complet d'une ligne, soit \(\Theta(n^2)\) au total s'il n'y a pas de retour arrière. Pour rendre le cas moyen précis, supposons un graphe tiré selon le modèle d'Erdős–Rényi \(G(n,0{,}45)\), un ordre fixe croissant des sommets et un examen des couleurs dans l'ordre \(1,\ldots,K\). Notons \(B\) le nombre de candidats effectivement testés et \(L\) le nombre moyen pondéré de cases de matrice examinées par candidat. Le coût moyen s'écrit alors \(\Theta(n+\mathbb{E}[B]L)\). Il dépend de ces hypothèses; les mesures du rapport utilisent une seule graine fixe et des préfixes emboîtés, elles ne constituent donc pas une estimation statistique universelle.
+
+Dans le pire cas, l'arbre contient un nombre de candidats de l'ordre de \(K^n\) pour \(K\ge2\), et chaque vérification examine jusqu'à \(n\) cases : le temps est \(O(nK^n)\). Pour \(K=1\), il faut distinguer un conflit précoce d'un coloriage faisable qui visite les \(n\) niveaux. Le tableau des couleurs occupe \(\Theta(n)\) et la pile récursive, de profondeur au plus \(n\), occupe \(\Theta(n)\); l'espace auxiliaire total est donc \(\Theta(n)\), en plus du graphe.
+
+\subsection{7.3 Calcul du nombre chromatique}
+
+Le calcul exact lance les tests dans l'ordre \(K=1,2,3,\ldots\), jusqu'à la borne supérieure fournie par le glouton, et s'arrête au premier test faisable. Une solution trouvée pour \(K\) prouve seulement que \(\chi(G)\le K\); les échecs précédents prouvent que tout nombre inférieur est impossible. Le premier succès certifie donc \(K=\chi(G)\). Si \(T_k(n)\) désigne le coût du test à \(k\) couleurs, le coût du calcul est la somme des tests échoués et du premier test réussi, soit \(\sum_{k=1}^{\chi(G)}T_k(n)\). Pour un graphe non vide de nombre chromatique \(\chi(G)\ge2\), le pire cas séquentiel cumule les coûts des tests :
+\[
+T_{\chi}(n)=O\!\left(n\sum_{k=1}^{\chi(G)}k^n\right)=O(n\,\chi(G)^n).
+\]
+Si \(\chi(G)=1\), le premier test suffit et coûte \(\Theta(n^2)\) pour un graphe non vide, car le coloriage faisable balaie les lignes de la matrice. Pour le graphe vide, \(\chi(G)=0\) est traité directement. Les tests réutilisent un espace de recherche de taille \(\Theta(n)\), donc le pic auxiliaire reste \(\Theta(n)\), en plus de la matrice.
+
+\subsection{7.4 Coût et mémoire de la recherche OpenMP}
+
+Pour une limite \(K\) fixée, OpenMP explore le même arbre de décision. Soit \(C_P\) le nombre total de cases de matrice inspectées par les branches effectivement visitées. Le travail est \(\Theta(n+C_P+Qn+Q)\) : \(Qn\) représente la copie des tableaux de couleurs et \(Q\) la réservation et la gestion des tâches. Le meilleur cas infaisable peut se terminer après un conflit précoce, en \(\Theta(n+Qn)\) selon le nombre de copies déjà créées; un chemin faisable ajoute au moins \(\Theta(n^2)\) de contrôles de lignes acceptées. Pour le cas moyen, on reprend le modèle \(G(n,0{,}45)\), l'ordre fixe des sommets et l'ordre des couleurs du §7.2. Le coût moyen du travail est \(\Theta(n+\mathbb{E}[C_P]+n\mathbb{E}[Q])\); ces espérances dépendent aussi du nombre de threads, de la profondeur limite et de l'ordonnanceur OpenMP, notamment parce que la première solution arrête les branches restantes de façon coopérative. Dans le pire cas, toutes les affectations peuvent être visitées, soit \(O(nK^n+Qn)\).
+
+Le temps avec \(P\) threads dépend aussi de la longueur \(S\) de la branche la plus coûteuse, de l'équilibrage des sous-arbres et des synchronisations : \(T_P\ge\max(W/P,S)\), où \(W\) inclut le travail de recherche et les copies. L'exécution peut retomber sur un travail séquentiel de l'ordre de \(W\); aucune accélération linéaire n'est garantie. Pour calculer \(\chi(G)\), ces recherches restent lancées successivement pour chaque \(K\). Le travail cumulé est \(O(n\sum_{k=1}^{\chi(G)}k^n+\chi(G)Qn)\); seule l'exploration des branches à valeur \(K\) fixée est parallèle.
+
+Chaque branche OpenMP possède une copie de \(n\) couleurs. Les tableaux de départ et de solution occupent \(\Theta(n)\); les copies de tâches peuvent occuper \(\Theta(Qn)\), les piles des \(P\) chemins actifs jusqu'à \(\Theta(Pn)\), et les descripteurs ou événements de trace \(\Theta(Q)\). L'espace auxiliaire est donc \(O(Qn+Pn+Q)\), en plus de la matrice \(\Theta(n^2)\). Plafonner \(Q\le8192\) évite que les allocations de couleurs et les descripteurs de tâches croissent sans contrôle.
+
+\Needspace{20\baselineskip}
+\textbf{Tableau 5 : Comparaison temporelle et spatiale des quatre algorithmes}
 
 {\def\LTcaptype{none} % do not increment counter
 \begin{longtable}[]{@{}
-  >{\raggedright\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.2000}}
-  >{\raggedright\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.2000}}
-  >{\raggedright\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.2000}}
-  >{\raggedright\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.2000}}
-  >{\raggedright\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.2000}}@{}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.1800}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.3900}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.1800}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.2500}}@{}}
 \toprule\noalign{}
-\begin{minipage}[b]{\linewidth}\raggedright
-\textbf{Méthode}
-\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
-\textbf{Meilleur cas}
-\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
-\textbf{Cas moyen}
-\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
-\textbf{Pire cas}
-\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
-\textbf{Espace auxiliaire}
-\end{minipage} \\
+\begin{minipage}[b]{\linewidth}\raggedright\textbf{Algorithme}\end{minipage} &
+\begin{minipage}[b]{\linewidth}\raggedright\textbf{Temps}\end{minipage} &
+\begin{minipage}[b]{\linewidth}\raggedright\textbf{Espace auxiliaire}\end{minipage} &
+\begin{minipage}[b]{\linewidth}\raggedright\textbf{Point à retenir}\end{minipage} \\
 \midrule\noalign{}
 \endhead
 \bottomrule\noalign{}
 \endlastfoot
-Glouton & Θ(n²) & Θ(n²) & Θ(n²) & Θ(n) \\
-Décision à K couleurs & Θ(n) si conflit immédiat; Θ(n²) pour une
-solution & Θ(n·\(\overline{B}\)), \(\overline{B}\) = essais moyens observés & O(nKⁿ), K≥2 & Θ(n) +
-pile Θ(n) \\
-Recherche de \(\chi(G)\) & \(\Theta(n^2)\) si \(\chi=1\) & Somme des temps moyens des tests
-successifs & \(O(n \sum_{k=1}^{\chi} k^n)\) & \(\Theta(n)\) + pile \(\Theta(n)\) \\
-Backtracking OpenMP & Dépend des branches explorées & Mesuré sur les
-instances retenues & Ordre exponentiel, plus coûts OpenMP & O(nQ),
-Q≤8192 tâches \\
+Glouton séquentiel & \(\Theta(n^2)\) dans les trois cas & \(\Theta(n)\) & Balaye toute ligne de la matrice. \\
+Glouton OpenMP & Travail \(\Theta(n^2)\); temps \(\Theta(n^2+n^2/P)+O(nH(P)+mA(P))\) & \(\Theta(n+P)\) & Réinitialise séquentiellement les marques à chaque sommet. \\
+Exact séquentiel, \(K\) fixé & Meilleur \(\Theta(n)\) si échec immédiat; faisable \(\Theta(n^2)\); moyen \(\Theta(n+\mathbb{E}[C])\); pire \(O(nK^n)\) & \(\Theta(n)\) & \(C\) compte les cases inspectées. \\
+Exact OpenMP, \(K\) fixé & Travail pire \(O(nK^n+Qn)\); temps selon \(P\), \(S\) et l'équilibrage & \(O(Qn+Pn+Q)\) & \(Q\le8192\); matrice commune en lecture. \\
 \end{longtable}
 }
 
-Le glouton initialise n couleurs, puis balaie n entrées pour chaque
-sommet afin de repérer les couleurs interdites et de choisir une
-couleur. Le nombre de marques dans interdit ne dépasse pas n. Le terme
-dominant est donc n balayages de n cases, soit Θ(n²), indépendamment de
-m.
-
-Pour un test à K couleurs, chaque affectation valide ajoute un niveau à
-l\textquotesingle arbre. Il y a au plus K choix par niveau et n niveaux;
-une vérification de couleur lit jusqu\textquotesingle à n entrées de la
-matrice. Le nombre maximal de candidats est de l\textquotesingle ordre
-de Kⁿ, d\textquotesingle où O(nKⁿ) pour K≥2. Un conflit détecté dès les
-premières affectations peut arrêter le calcul en Θ(n); si une solution
-est construite, les n niveaux et leurs balayages peuvent coûter Θ(n²).
-
-Il n\textquotesingle existe pas de moyenne unique sans préciser une
-distribution de graphes. Pour une famille donnée, si \(\overline{B}\) désigne le nombre
-moyen de candidats examinés, le coût moyen est Θ(n·\(\overline{B}\)); les temps
-expérimentaux plus loin décrivent les instances générées et ne
-constituent pas une borne générale.
-
-La recherche du nombre chromatique lance les tests de K=1
-jusqu\textquotesingle au premier K faisable. Son pire cas est
-\(O(n \sum_{k=1}^{\chi(G)} k^n)\), dominé par \(O(n\chi(G)^n)\). La matrice occupe Θ(n²)
-espace; tableaux de couleurs et interdit occupent Θ(n), et la récursion
-une pile de profondeur n. Les tâches parallèles utilisent des copies de
-Θ(n) couleurs, avec un budget plafonné à 8192 tâches.
+Dans toutes les lignes, ajouter \(\Theta(n^2)\) pour le stockage de la matrice d'adjacence. Pour les recherches exactes, les temps de calcul de \(\chi(G)\) s'obtiennent en additionnant les coûts des tests successifs; le tableau décrit d'abord un test à \(K\) fixé.
 
 \section{8. Implémentation séquentielle en
 C}\label{impluxe9mentation-suxe9quentielle-en-c}
@@ -693,7 +687,7 @@ du graphe; un tableau de couleurs et un tableau de marques suffisent
 pour suivre les choix en cours.
 
 \subsection{8.2 Algorithme exact par
-backtracking}\label{algorithme-exact-par-backtracking}
+retour arrière}\label{algorithme-exact-par-backtracking}
 
 Le programme sépare le test de décision à K couleurs de la recherche du
 minimum. La fonction récursive n\textquotesingle accepte une couleur que
@@ -779,91 +773,189 @@ affectation que le glouton séquentiel. Les deux tableaux sont aussi
 contrôlés contre chaque arête. Les tests du projet comparent les sorties
 JSON des deux modes sur des graphes de référence.
 
-\subsection{9.2 Parallélisation du coloriage exact par
-Backtracking}\label{paralluxe9lisation-du-coloriage-exact-par-backtracking}
+\subsubsection{9.1.5 Chronologie d\textquotesingle un sommet}
 
-\subsubsection{9.2.1 Étude de l\textquotesingle algorithme et du
-parallélisme}\label{uxe9tude-de-lalgorithme-et-du-paralluxe9lisme}
+La figure~\ref{fig:sequence-glouton-openmp} suit une itération réelle :
+un thread remet les marques à zéro, l\textquotesingle équipe répartit
+les colonnes de la ligne, puis un thread choisit la couleur après les
+barrières implicites. Les trois synchronisations par sommet expliquent
+une partie du coût mesuré.
 
-À un niveau de l\textquotesingle arbre, le solveur a affecté les sommets
-précédents; chaque couleur admissible pour le sommet courant ouvre une
-branche. Une feuille correspond à une coloration complète ou à une
-branche sans choix possible. Les branches peuvent être explorées en
-parallèle si chacune reçoit une copie indépendante du tableau de
-couleurs.
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{../results/figures/sequence_glouton_openmp.png}
+\caption{Diagramme de séquence du glouton OpenMP pour un sommet.}
+\label{fig:sequence-glouton-openmp}
+\end{figure}
 
-Toutes les tâches lisent la même matrice. Elles disposent chacune de
-leur tableau de couleurs; elles partagent l\textquotesingle état du
-solveur, le compteur de tâches et l\textquotesingle espace réservé à la
-première solution. critical protège les mises à jour du compteur et la
-copie; atomic protège le drapeau de solution. taskwait attend la fin des
-tâches enfants, tandis que critical et atomic protègent les accès
-concurrents. Ces mécanismes ont des rôles distincts.
+\subsection{9.2 Parallélisation du coloriage exact par retour arrière}\label{sec-retour-arriere-openmp}
 
-Augmenter la profondeur de création expose davantage de branches, mais
-multiplie les créations de tâches et les copies de tableaux. Une
-profondeur faible garde le coût réduit, au prix d\textquotesingle un
-parallélisme limité. Le programme limite la profondeur à 1..4 et
-plafonne les tâches à 8192; au-delà du budget, il poursuit la branche
-sur le thread courant.
+\subsubsection{9.2.1 Recherche exacte à \(K\) fixé}
 
-\subsubsection{9.2.2 Implémentation parallèle avec
-OpenMP}\label{impluxe9mentation-paralluxe8le-avec-openmp}
+Le noyau parallèle résout d'abord une question de décision pour une valeur \(K\) fixée : existe-t-il un coloriage propre avec au plus \(K\) couleurs ? À chaque niveau, le préfixe déjà colorié est conservé et le solveur examine les couleurs admissibles du sommet courant. Chaque choix peut ouvrir une branche différente. Ces branches sont indépendantes à condition de copier l'état du tableau des couleurs avant de les lancer.
 
-\textbf{Tableau 6 : Vérification des dix exigences OpenMP de la section
-9.2.2}
+Une branche atteint soit une coloration complète, soit un sommet auquel aucune couleur ne convient. Lorsqu'une coloration complète est trouvée, elle est copiée une seule fois dans le résultat partagé. Les autres recherches lisent le drapeau atomique et retournent au prochain contrôle. Le programme n'emploie pas de directive \texttt{omp cancel} : l'arrêt est coopératif et les tâches déjà lancées doivent atteindre un contrôle ou un \texttt{taskwait} avant la fin de leur portée.
+
+\subsubsection{9.2.2 Données partagées et gestion des tâches}
+
+\textbf{Données partagées.} Toutes les tâches lisent la même matrice d'adjacence, qui ne change pas pendant la recherche. L'objet \texttt{recherche} contient aussi la limite \(K\), le tableau \texttt{couleurs\_solution}, le drapeau \texttt{solution\_trouvee}, le compteur de tâches et, si une trace Gantt est demandée, les événements mesurés.
+
+\textbf{État privé.} Avant de créer une tâche, le programme alloue \texttt{couleurs\_branche}, copie les \(n\) couleurs courantes avec \texttt{memcpy}, puis affecte la couleur de cette branche. La clause \texttt{firstprivate} transmet le pointeur vers cette copie et les scalaires de la branche; elle ne copie pas à elle seule le tableau pointé. Chaque tâche libère son tableau à la fin.
+
+\textbf{Protection et attente.} \texttt{critical(budget\_taches)} réserve les identifiants sans dépasser 8192 tâches. \texttt{critical(copie\_solution)} protège la publication unique du tableau résultat. Des lectures atomiques consultent le drapeau; une écriture atomique le met à 1 après la copie complète. \texttt{taskwait} attend les tâches enfants, mais ne protège pas à lui seul les accès concurrents : son rôle est la synchronisation.
+
+\textbf{Limites.} La profondeur de création est comprise entre 1 et 4. Si cette profondeur est atteinte, si le budget de tâches est épuisé ou si l'allocation d'une copie échoue, la branche continue récursivement sur le thread courant. Ces limites réduisent le coût des tâches et la mémoire utilisée, au prix d'un parallélisme moins large.
+
+\subsubsection{9.2.3 Chronologie d\textquotesingle une recherche par tâches}
+
+Le diagramme~\ref{fig:sequence-exact-openmp} illustre un ordonnancement
+possible. La racine crée deux tâches avec des tableaux de couleurs
+distincts; l\textquotesingle ordonnanceur peut les attribuer à des
+threads différents. Une branche publie sa solution sous protection,
+puis l\textquotesingle autre observe le drapeau atomique et s\textquotesingle arrête
+au prochain contrôle. Le parent attend ensuite ses enfants avec
+\texttt{taskwait}. L\textquotesingle ordre des branches et le thread qui
+trouve la solution peuvent varier d\textquotesingle une exécution à
+l\textquotesingle autre.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{../results/figures/sequence_exact_openmp.png}
+\caption{Diagramme de séquence d\textquotesingle une exécution possible du retour arrière OpenMP.}
+\label{fig:sequence-exact-openmp}
+\end{figure}
+
+\subsubsection{9.2.4 Schéma des branches OpenMP}
+
+La figure~\ref{fig:branches-openmp} distingue l'objet de recherche partagé des copies de couleurs propres aux branches. L'ordonnanceur peut affecter les tâches prêtes à n'importe quel thread de l'équipe; les branches ne sont pas associées à un thread fixe. Après publication d'une solution, chaque branche cesse son travail au prochain contrôle du drapeau, puis les parents attendent leurs enfants avec \texttt{taskwait}.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.96\linewidth]{../results/figures/omp_exact_branching.png}
+\caption{Recherche exacte OpenMP : branches indépendantes, données partagées et synchronisation.}
+\label{fig:branches-openmp}
+\end{figure}
+
+\subsubsection{9.2.5 Pseudo-code parallèle}
+
+Le pseudo-code résume le parcours réel. À profondeur suffisante et tant que le budget le permet, une affectation admissible devient une tâche avec une copie de l'état. Sinon, la récursion continue localement.
+
+\begin{samepage}
+\begin{verbatim}
+Entrées : matrice A, n, limite K, nombre P de threads, profondeur d
+État partagé : graphe A, limite K, résultat, drapeau, compteur de tâches
+
+EXPLORER(v, couleurs, profondeur) :
+    Si le drapeau atomique indique une solution, retourner
+    Si v = n : publier une copie unique de couleurs; écrire le drapeau; retourner
+    enfants_crees <- faux
+    Pour c de 1 à K :
+        Si le drapeau indique une solution, quitter la boucle
+        Si c est interdite par un voisin déjà colorié, continuer
+        Si profondeur < d et une place est réservée parmi Q <= 8192 :
+            allouer copie <- couleurs; copier les n valeurs; copie[v] <- c
+            Si l'allocation échoue : couleurs[v] <- c; continuer récursivement ici;
+                remettre couleurs[v] à 0 après le retour
+            créer une tâche EXPLORER(v+1, copie, profondeur+1)
+            enfants_crees <- vrai
+        Sinon :
+            couleurs[v] <- c
+            EXPLORER(v+1, couleurs, profondeur+1)
+            couleurs[v] <- 0
+    Si enfants_crees : attendre les tâches enfants avec taskwait
+
+RÉGION PARALLÈLE :
+    parallel(P threads) :
+        single : EXPLORER(0, couleurs_racine, 0); taskwait
+\end{verbatim}
+\end{samepage}
+
+\subsubsection{9.2.6 Extraits du code C existant}
+
+Les extraits suivants proviennent de \texttt{src/coloring.c}. Le premier thread lance la racine une seule fois; le \texttt{taskwait} extérieur attend les branches avant de quitter la région.
+
+\begin{verbatim}
+#pragma omp parallel num_threads(nombre_fils) shared(recherche, couleurs_racine)
+{
+#pragma omp single
+    {
+        recherche_retour_arriere_openmp(&recherche, 0,
+                                        couleurs_racine, 0);
+#pragma omp taskwait
+    }
+}
+\end{verbatim}
+
+Pour chaque couleur valide, le programme fait une copie explicite du tableau avant de transmettre son pointeur avec \texttt{firstprivate}. Les tâches créées à la profondeur limite ou après épuisement du budget sont traitées localement.
+
+\begin{verbatim}
+memcpy(couleurs_branche, couleurs,
+       nb_sommets * sizeof(*couleurs_branche));
+couleurs_branche[sommet] = couleur;
+#pragma omp task firstprivate(couleurs_branche, sommet_suivant, \
+    profondeur_suivante, id_tache) shared(recherche)
+{
+    executer_branche_tache(recherche, couleurs_branche,
+                           sommet_suivant, profondeur_suivante,
+                           id_tache);
+}
+\end{verbatim}
+
+La réservation du budget et la publication du résultat sont deux sections critiques nommées. Les accès au drapeau restent atomiques; après la copie de la coloration complète, le drapeau signale aux autres branches qu'elles peuvent s'arrêter au prochain contrôle.
+
+\Needspace{24\baselineskip}
+\begin{verbatim}
+int id_tache = -1;
+#pragma omp critical(budget_taches)
+{
+    if (recherche->nombre_taches_creees < MAX_TACHES_OPENMP)
+        id_tache = recherche->nombre_taches_creees++;
+}
+#pragma omp critical(copie_solution)
+{
+    int solution_trouvee = 0;
+#pragma omp atomic read
+    solution_trouvee = recherche->solution_trouvee;
+    if (!solution_trouvee) {
+        memcpy(recherche->couleurs_solution, couleurs,
+               recherche->graphe->nb_sommets * sizeof(*couleurs));
+#pragma omp atomic write
+        recherche->solution_trouvee = 1;
+    }
+}
+\end{verbatim}
+
+\textbf{Tableau 6 : Correspondance entre les exigences OpenMP et l'implémentation}
 
 {\def\LTcaptype{none} % do not increment counter
 \begin{longtable}[]{@{}
-  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.3333}}
-  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.3333}}
-  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.3333}}@{}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.2700}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.2200}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.5100}}@{}}
 \toprule\noalign{}
-\begin{minipage}[b]{\linewidth}\raggedright
-\textbf{Exigence}
-\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
-\textbf{Mécanisme}
-\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
-\textbf{Réalisation}
-\end{minipage} \\
+\begin{minipage}[b]{\linewidth}\raggedright\textbf{Exigence}\end{minipage} &
+\begin{minipage}[b]{\linewidth}\raggedright\textbf{Mécanisme}\end{minipage} &
+\begin{minipage}[b]{\linewidth}\raggedright\textbf{Réalisation vérifiée}\end{minipage} \\
 \midrule\noalign{}
 \endhead
 \bottomrule\noalign{}
 \endlastfoot
-1 & parallel & Crée l\textquotesingle équipe de threads pour la
-recherche. \\
-2 & single & Un seul thread démarre la racine. \\
-3 & task & Répartit les branches de couleur. \\
-4 & Copie du tableau & Chaque branche reçoit sa propre allocation et une
-copie de colors. \\
-5 & Récursion & Chaque tâche poursuit le backtracking à partir du sommet
-suivant. \\
-6 & Profondeur et budget & La profondeur est bornée; le nombre de tâches
-est plafonné. \\
-7 & critical et atomic & Protègent le compteur, le drapeau et la copie
-du résultat. \\
-8 & taskwait et barrières & Attend les tâches enfants et ordonne les
-étapes nécessaires. \\
-9 & Affichage & Le mode exact affiche une coloration valide et χ(G). \\
-10 & Commentaires & Les directives et les clauses de partage sont
-justifiées en français dans src/coloring.c. \\
+Région parallèle & \texttt{parallel} & Crée l'équipe de threads de la recherche. \\
+Racine unique & \texttt{single} & Un seul thread démarre le parcours récursif. \\
+Branches & \texttt{task} & Chaque couleur admissible peut créer une tâche indépendante. \\
+État privé & Copie et \texttt{firstprivate} & Chaque branche reçoit son propre tableau de couleurs. \\
+Récursion locale & Retour arrière & Profondeur ou budget atteint : la branche continue sur le thread courant. \\
+Limitation & Profondeur, \(Q\le8192\) & La profondeur est bornée de 1 à 4 et le compteur plafonne les tâches. \\
+Publication & \texttt{critical}, \texttt{atomic} & Le résultat est copié une fois; le drapeau est publié après la copie. \\
+Attente & \texttt{taskwait} & Les parents attendent leurs tâches enfants avant de terminer. \\
+Correction & Contrôle des arêtes & Une solution complète est vérifiée et respecte chaque arête. \\
+Code commenté & Clauses OpenMP & Le code justifie les données partagées et les mécanismes utilisés. \\
 \end{longtable}
 }
 
-\subsubsection{9.2.3 Recherche du nombre
-chromatique}\label{recherche-du-nombre-chromatique}
+\subsubsection{9.2.7 Calcul du nombre chromatique}
 
-Le solveur teste K=1,2,\ldots{} jusqu\textquotesingle à obtenir une
-coloration valide. À valeur K fixée, il arrête les branches restantes
-dès qu\textquotesingle une solution est publiée; critical garantit une
-seule copie complète dans le résultat partagé et atomic signale
-l\textquotesingle arrêt. taskwait termine les enfants avant de quitter
-la recherche.
-
-Le premier K accepté est minimal : le test exact a déjà rejeté chaque
-valeur plus petite. Une coloration trouvée pour un K arbitraire ne
-suffirait pas à prouver l\textquotesingle optimalité; la preuve vient
-des échecs précédents et de la validité du témoin.
+La fonction de calcul du nombre chromatique lance les décisions \(K=1,2,\ldots\) successivement, en utilisant la coloration gloutonne comme borne supérieure. Chaque décision peut explorer ses branches en parallèle, mais une valeur de \(K\) n'est lancée qu'après l'échec de la précédente. Une coloration valide trouvée pour un \(K\) arbitraire ne suffit pas à prouver l'optimalité; le premier succès établit \(\chi(G)=K\), car tous les nombres plus petits ont déjà été rejetés.
 
 \section{10. Étude expérimentale et analyse des
 performances}\label{uxe9tude-expuxe9rimentale-et-analyse-des-performances}
@@ -881,7 +973,7 @@ résolution sont conservées dans results/raw\_measurements.csv.
 Chaque cellule des tableaux 7 et 8 indique la moyenne ± l\textquotesingle écart-type.
 L\textquotesingle unité correspond à celle inscrite dans la première colonne.
 
-\textbf{Tableau 7 : Temps moyens ± écart-type du backtracking}
+\textbf{Tableau 7 : Temps moyens ± écart-type du retour arrière}
 
 {\def\LTcaptype{none} % do not increment counter
 \begin{longtable}[]{@{}
@@ -981,7 +1073,7 @@ Pour chaque graphe et chaque configuration, S(p)=Tₛ/Tₚ, où Tₛ est le
 temps séquentiel et Tₚ le temps OpenMP avec p threads.
 
 \newpage
-\textbf{Tableau 9 : Accélération et efficacité du backtracking exact}
+\textbf{Tableau 9 : Accélération et efficacité du retour arrière exact}
 
 {\def\LTcaptype{none} % do not increment counter
 \begin{longtable}[]{@{}
@@ -1135,132 +1227,107 @@ temps baisse nettement par rapport au séquentiel tout en gardant une
 efficacité supérieure à celle mesurée à huit threads. Pour le glouton,
 le séquentiel reste le meilleur choix parmi les configurations mesurées.
 
-\subsection{10.4 Représentation graphique des performances
-obtenues}\label{repruxe9sentation-graphique-des-performances-obtenues}
+\subsection{10.4 Représentation graphique des performances obtenues}\label{repr-graphique-performances}
 
-Les courbes ci-dessous présentent le temps, le speedup,
-l\textquotesingle efficacité et l\textquotesingle évolution avec la
-taille du graphe. Les graphiques du backtracking répondent à la
-comparaison des instances exactes; ceux du glouton montrent le coût de
-la stratégie retenue pour paralléliser l\textquotesingle examen des
-voisins.
+Les figures~\ref{fig:temps-exact} à~\ref{fig:taille-glouton} reprennent les mesures sans modifier les valeurs. Les quatre premières concernent le retour arrière exact; les quatre suivantes montrent le comportement du glouton OpenMP, qui parallélise seulement le balayage des voisins.
 
+La figure~\ref{fig:temps-exact} compare le temps moyen séquentiel et OpenMP selon le nombre de threads. Elle montre le gain de quatre threads sur G20 à G36, ainsi que la légère régression à huit threads sur G20.
+\begin{figure}[!htbp]
+\centering
 \includegraphics[width=6in,height=3.52941in]{../results/figures/temps_threads_exact.png}
+\caption{Temps moyen selon le nombre de threads pour le retour arrière exact (G20, G24, G30 et G36).}
+\label{fig:temps-exact}
+\end{figure}
 
-\emph{Temps moyen selon le nombre de threads --- Backtracking exact
-(G20, G24, G30 et G36).}
-
+La figure~\ref{fig:speedup-exact} rapporte \(S(p)=T_s/T_p\) et la référence idéale \(S_{\mathrm{idéal}}(p)=p\). G20 dépasse cette droite à deux et quatre threads; G36 reste en dessous, ce qui illustre que les résultats dépendent de l'ordre d'exploration.
+\begin{figure}[!htbp]
+\centering
 \includegraphics[width=6in,height=3.52941in]{../results/figures/speedup_exact.png}
+\caption{Accélération \(S(p)\) selon le nombre de threads pour le retour arrière exact, avec la référence idéale \(S_{\mathrm{idéal}}(p)=p\).}
+\label{fig:speedup-exact}
+\end{figure}
 
-\emph{Accélération S(p) selon le nombre de threads --- Backtracking
-exact, avec S₍idéal₎(p)=p.}
-
+La figure~\ref{fig:efficacite-exact} présente \(E(p)=S(p)/p\). L'efficacité diminue généralement avec le nombre de threads; quelques valeurs supérieures à 1 viennent du travail différent exploré et des mesures courtes, et ne signifient pas une utilisation physique durable supérieure à 100\%.
+\begin{figure}[!htbp]
+\centering
 \includegraphics[width=6in,height=3.52941in]{../results/figures/efficacite_exact.png}
+\caption{Efficacité \(E(p)=S(p)/p\) selon le nombre de threads pour le retour arrière exact.}
+\label{fig:efficacite-exact}
+\end{figure}
 
-\emph{Efficacité E(p)=S(p)/p selon le nombre de threads --- Backtracking
-exact.}
-
+La figure~\ref{fig:taille-exact} compare les temps pour des graphes de tailles différentes. Le temps augmente avec \(n\); quatre threads réduisent le temps sur les instances exactes retenues, sans supprimer le coût exponentiel de la recherche.
+\begin{figure}[!htbp]
+\centering
 \includegraphics[width=6in,height=3.52941in]{../results/figures/taille_exact.png}
+\caption{Temps d'exécution selon \(n\) pour le retour arrière exact, séquentiel et OpenMP à quatre threads.}
+\label{fig:taille-exact}
+\end{figure}
 
-\emph{Temps d\textquotesingle exécution selon la taille n ---
-Backtracking exact, séquentiel et OpenMP à quatre threads.}
-
+La figure~\ref{fig:temps-glouton} montre que le temps croît avec le nombre de threads sur les graphes mesurés. Le tableau de marques est effacé séquentiellement à chaque sommet, puis le balayage ajoute des barrières et des écritures atomiques; ces coûts dépassent le travail réparti.
+\begin{figure}[!htbp]
+\centering
 \includegraphics[width=6in,height=3.52941in]{../results/figures/temps_threads_greedy.png}
+\caption{Temps moyen selon le nombre de threads pour le glouton (G1000, G2000, G4000, G8000 et G12000).}
+\label{fig:temps-glouton}
+\end{figure}
 
-\emph{Temps moyen selon le nombre de threads --- Glouton (G1000, G2000,
-G4000, G8000 et G12000).}
-
+La figure~\ref{fig:speedup-glouton} situe les accélérations par rapport à la droite idéale. À partir de deux threads, elles restent inférieures à 1 sur ces entrées : la version parallèle est donc plus lente que la version séquentielle.
+\begin{figure}[!htbp]
+\centering
 \includegraphics[width=6in,height=3.52941in]{../results/figures/speedup_greedy.png}
+\caption{Accélération \(S(p)\) du glouton selon le nombre de threads, avec la référence idéale \(S_{\mathrm{idéal}}(p)=p\).}
+\label{fig:speedup-glouton}
+\end{figure}
 
-\emph{Accélération S(p) selon le nombre de threads --- Glouton, avec
-S₍idéal₎(p)=p.}
-
+La figure~\ref{fig:efficacite-glouton} montre la faible efficacité parallèle obtenue sur les graphes mesurés. Elle complète le speedup : ajouter des threads augmente ici les coûts de synchronisation plus vite que le travail utile ne diminue.
+\begin{figure}[!htbp]
+\centering
 \includegraphics[width=6in,height=3.52941in]{../results/figures/efficacite_greedy.png}
+\caption{Efficacité \(E(p)=S(p)/p\) du glouton selon le nombre de threads.}
+\label{fig:efficacite-glouton}
+\end{figure}
 
-\emph{Efficacité E(p)=S(p)/p selon le nombre de threads --- Glouton.}
-
+La figure~\ref{fig:taille-glouton} montre le temps selon la taille du graphe. Le séquentiel suit le coût quadratique imposé par les balayages complets; OpenMP conserve un coût quadratique et ajoute la remise à zéro séquentielle et les synchronisations.
+\begin{figure}[!htbp]
+\centering
 \includegraphics[width=6in,height=3.52941in]{../results/figures/taille_greedy.png}
+\caption{Temps d'exécution selon \(n\) pour le glouton, séquentiel et OpenMP à quatre threads.}
+\label{fig:taille-glouton}
+\end{figure}
 
-\emph{Temps d\textquotesingle exécution selon la taille n --- Glouton,
-séquentiel et OpenMP à quatre threads.}
+\subsection{10.5 Diagrammes de Gantt et ordonnancement des tâches}\label{diagrammes-gantt-ordonnancement}
 
-\subsection{10.5 Diagrammes de Gantt et ordonnancement des
-tâches}\label{diagrammes-de-gantt-et-ordonnancement-des-tuxe2ches}
+Les deux traces portent sur G36 avec \(K=6\). Comme \(\chi(G36)=7\), aucune solution n'existe avec six couleurs et toutes les branches nécessaires sont explorées jusqu'à leur échec. Le code journalise les tâches dont la profondeur vaut 2; chaque barre couvre l'appel récursif de cette tâche, y compris le travail effectué dans son sous-arbre.
 
-Les deux traces utilisent G36 avec K=6. Le graphe a χ(G36)=7 : aucun
-coloriage à six couleurs n\textquotesingle existe. La recherche explore
-donc les branches jusqu\textquotesingle à leur échec. Les tâches
-affichées sont les branches OpenMP créées au niveau 2; leur résolution
-du sous-arbre restant se fait dans la tâche.
-
+Dans les deux figures, chaque ligne correspond à un identifiant de thread. Une barre \(T_n\) désigne l'identifiant de tâche \(n\); sa position horizontale donne ses instants de début et de fin, et sa longueur donne sa durée. La figure~\ref{fig:gantt-deux-fils} montre la trace sur deux threads; la figure~\ref{fig:gantt-quatre-fils} montre la même expérience sur quatre threads.
+\begin{figure}[!htbp]
+\centering
 \includegraphics[width=6in,height=3.52941in]{../results/figures/gantt_2threads.png}
+\caption{Ordonnancement de G36 avec \(K=6\) sur deux threads. Les barres représentent les tâches journalisées à la profondeur 2.}
+\label{fig:gantt-deux-fils}
+\end{figure}
 
-\emph{Répartition des tâches de G36 sur deux threads.
-L\textquotesingle axe horizontal indique les temps de début et de fin.}
-
+La figure~\ref{fig:gantt-deux-fils} répartit le travail sur deux lignes d'exécution; la figure~\ref{fig:gantt-quatre-fils} permet de voir comment quatre threads prennent des tâches prêtes. Les durées varient parce que les sous-arbres ne rencontrent pas le même nombre de conflits ni la même profondeur.
+\begin{figure}[!htbp]
+\centering
 \includegraphics[width=6in,height=3.52941in]{../results/figures/gantt_4threads.png}
+\caption{Ordonnancement de G36 avec \(K=6\) sur quatre threads. Les barres représentent les tâches journalisées à la profondeur 2.}
+\label{fig:gantt-quatre-fils}
+\end{figure}
 
-\emph{Répartition des tâches de G36 sur quatre threads.
-L\textquotesingle axe horizontal indique les temps de début et de fin.}
+Les traces proviennent de \texttt{results/gantt\_2threads.csv} et \texttt{results/gantt\_4threads.csv}. Le journal démarre et arrête le chronomètre autour de chaque appel de tâche de profondeur 2. Les appels récursifs plus profonds ne sont pas dessinés comme des barres séparées, mais leur durée est incluse dans la barre de leur tâche parente. Le \texttt{taskwait} peut également prolonger cette durée jusqu'à la fin des tâches enfants.
 
-\subsubsection{10.5.1 Exécution sur deux puis quatre
-threads}\label{exuxe9cution-sur-deux-puis-quatre-threads}
+Un espace sans barre signifie qu'aucune tâche de profondeur 2 n'est enregistrée pendant cet intervalle; il ne prouve pas à lui seul qu'un thread est inactif. Le thread peut exécuter du travail hors trace ou attendre des tâches enfants. Avec quatre threads, plusieurs branches progressent à la fois, mais les différences de taille des sous-arbres empêchent un équilibrage parfait.
 
-Chaque ligne correspond à un identifiant de thread. Une barre nommée Tn
-représente la tâche n; sa position sur l\textquotesingle axe donne son
-début et sa fin, et sa longueur sa durée. Les deux figures reprennent
-les traces de results/gantt\_2threads.csv et
-results/gantt\_4threads.csv.
-
-\subsubsection{10.5.2 Tâches et durée}\label{tuxe2ches-et-duruxe9e}
-
-Les identifiants inscrits dans les barres permettent de suivre les
-tâches exécutées sur chaque thread. L\textquotesingle échelle en
-secondes fournit leur intervalle temporel et la largeur de chaque barre
-permet de comparer leur durée.
-
-\subsubsection{10.5.3 Périodes
-d\textquotesingle attente}\label{puxe9riodes-dattente}
-
-Les espaces gris entre les barres indiquent qu\textquotesingle aucune
-tâche de profondeur 2 n\textquotesingle est journalisée sur cette
-période; ils comprennent les attentes à taskwait. La trace porte sur ces
-tâches seulement et ne mesure pas les instructions exécutées en dehors
-des tâches tracées.
-
-\subsubsection{10.5.4 Équilibrage de
-charge}\label{uxe9quilibrage-de-charge}
-
-La charge n\textquotesingle est pas uniforme : les sous-arbres ont des
-nombres de conflits et des profondeurs de recherche différents. Avec
-quatre threads, plusieurs branches peuvent progresser simultanément,
-mais le nombre de threads ne garantit pas des durées identiques.
-
-\subsubsection{10.5.5 Durées différentes des
-tâches}\label{duruxe9es-diffuxe9rentes-des-tuxe2ches}
-
-Une tâche peut échouer dès qu\textquotesingle un sommet
-n\textquotesingle a plus de couleur admissible; une autre peut parcourir
-beaucoup plus de niveaux avant de rencontrer une impasse. Cette
-différence explique les écarts de durée visibles dans les barres.
-
-\subsubsection{10.5.6 Pistes
-d\textquotesingle amélioration}\label{pistes-damuxe9lioration}
-
-On peut ajuster la profondeur et le seuil de création selon la taille
-des sous-arbres, puis comparer plusieurs valeurs de p. Un ordre de
-sommets qui fait apparaître tôt les contraintes peut couper certaines
-branches plus vite. Il faut conserver toutes les possibilités
-nécessaires à la preuve exacte et mesurer le coût de chaque stratégie.
-
+\clearpage
 \section{11. Conclusion}\label{conclusion}
 
 Le glouton donne une coloration valide avec un coût Θ(n²) sous matrice
 d\textquotesingle adjacence, mais son résultat dépend de
-l\textquotesingle ordre choisi. Le backtracking teste les affectations
+l\textquotesingle ordre choisi. Le retour arrière teste les affectations
 et, en augmentant K, certifie χ(G) au prix d\textquotesingle un coût
 exponentiel dans le pire cas. OpenMP exploite l\textquotesingle examen
-indépendant des voisins et les branches indépendantes du backtracking;
+indépendant des voisins et les branches indépendantes du retour arrière;
 les mesures montrent que ces deux formes de parallélisme ont des
 résultats différents.
 

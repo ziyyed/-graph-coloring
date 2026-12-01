@@ -18,6 +18,7 @@ from docx.enum.text import WD_ALIGN_PARAGRAPH
 from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 from docx.shared import Inches, Pt, RGBColor
+from docx.text.paragraph import Paragraph
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -34,8 +35,8 @@ TABLE_WIDTHS = {
     2: (0.20, 0.40, 0.40),
     3: (0.18, 0.28, 0.26, 0.28),
     4: (0.28, 0.72),
-    5: (0.20, 0.20, 0.20, 0.20, 0.20),
-    6: (0.21, 0.28, 0.51),
+    5: (0.18, 0.39, 0.18, 0.25),
+    6: (0.27, 0.22, 0.51),
     7: (0.20, 0.24, 0.56),
     8: (0.20, 0.24, 0.56),
     9: (0.24, 0.20, 0.28, 0.28),
@@ -48,7 +49,7 @@ TABLE_ALIGNMENTS = {
     2: ("left", "left", "center"),
     3: ("left", "left", "center", "center"),
     4: ("left", "left"),
-    5: ("left", "center", "center", "center", "center"),
+    5: ("left", "left", "center", "left"),
     6: ("left", "left", "left"),
     7: ("left", "left", "right"),
     8: ("left", "left", "right"),
@@ -90,7 +91,69 @@ def pandoc_friendly_tex(source: str) -> str:
     converted, count = LONGTABLE_SPEC.subn(replace_spec, source)
     if count != 11:
         raise ValueError(f"11 tableaux longtable attendus, {count} détectés")
+    converted, toc_count = re.subn(
+        r"\\renewcommand\{\\contentsname\}\{Sommaire\}\s*\\tableofcontents",
+        "\\textbf{Sommaire}\n\n[[TOC]]",
+        converted,
+    )
+    if toc_count != 1:
+        raise ValueError(f"Un sommaire LaTeX attendu, {toc_count} détecté")
     return converted
+
+
+def insert_word_toc(path: Path) -> None:
+    """Replace the DOCX TOC marker with an updateable Word TOC field."""
+    document = Document(path)
+    document.core_properties.author = "Zied Chouk, Chayma Hakouna et Wirak Jemli"
+    placeholders = [p for p in document.paragraphs if p.text.strip() == "[[TOC]]"]
+    if len(placeholders) != 1:
+        raise ValueError(f"Un marqueur [[TOC]] attendu, {len(placeholders)} détecté")
+
+    target = placeholders[0]
+    target.text = ""
+    target.style = document.styles["Normal"]
+    target.paragraph_format.space_after = Pt(6)
+    title = target.add_run("Sommaire")
+    title.bold = True
+    title.font.size = Pt(16)
+    title.font.color.rgb = RGBColor(38, 54, 72)
+
+    field_element = OxmlElement("w:p")
+    target._p.addnext(field_element)
+    field_paragraph = Paragraph(field_element, target._parent)
+    field_paragraph.paragraph_format.space_after = Pt(8)
+
+    def add_field_char(kind: str, *, dirty: bool = False) -> None:
+        run = OxmlElement("w:r")
+        field_char = OxmlElement("w:fldChar")
+        field_char.set(qn("w:fldCharType"), kind)
+        if dirty:
+            field_char.set(qn("w:dirty"), "true")
+        run.append(field_char)
+        field_paragraph._p.append(run)
+
+    add_field_char("begin", dirty=True)
+    instruction_run = OxmlElement("w:r")
+    instruction = OxmlElement("w:instrText")
+    instruction.set(qn("xml:space"), "preserve")
+    instruction.text = ' TOC \\o "1-2" \\h \\z \\u '
+    instruction_run.append(instruction)
+    field_paragraph._p.append(instruction_run)
+    add_field_char("separate")
+    cached_run = OxmlElement("w:r")
+    cached_text = OxmlElement("w:t")
+    cached_text.text = "Ouvrez le document pour actualiser les pages du sommaire."
+    cached_run.append(cached_text)
+    field_paragraph._p.append(cached_run)
+    add_field_char("end")
+
+    settings = document.settings.element
+    update_fields = settings.find(qn("w:updateFields"))
+    if update_fields is None:
+        update_fields = OxmlElement("w:updateFields")
+        settings.append(update_fields)
+    update_fields.set(qn("w:val"), "true")
+    document.save(path)
 
 
 def table_rows_from_latex(source: str, table_number: int) -> list[list[str]]:
@@ -304,6 +367,7 @@ def build() -> None:
             pandoc_command.append(f"--reference-doc={REFERENCE_DOCX}")
         pandoc_command.extend((f"--output={docx_temp}",))
         subprocess.run(pandoc_command, cwd=ROOT, check=True)
+        insert_word_toc(docx_temp)
         format_docx_tables(docx_temp, latex_source)
 
         subprocess.run(

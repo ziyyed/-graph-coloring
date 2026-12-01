@@ -53,6 +53,16 @@ La trace Gantt est produite séparément des mesures chronométrées :
 
 ## Démarrage rapide
 
+### Interface locale de démonstration
+
+Depuis la racine du dépôt, démarrez le service puis ouvrez `http://127.0.0.1:8765` dans un navigateur :
+
+```powershell
+python scripts/serve_demo.py
+```
+
+Le service compile `src/coloring.c` si l'exécutable est absent ou plus ancien que le source. Il écoute uniquement sur la machine locale. L'éditeur accepte jusqu'à 64 sommets, par dessin ou en collant une matrice d'adjacence; les exemples incluent C₅, le planning d'examens, K₄ et G20 à G36. Chaque résolution est limitée à 45 secondes et chaque vérification de borne exacte à 15 secondes. Les quatre modes sont lancés un par un pour garder des mesures comparables. L'interface vérifie indépendamment chaque coloration, distingue la borne gloutonne du résultat exact, puis compare le temps, le nombre de couleurs, l'accélération OpenMP et l'efficacité parallèle pour l'exemple sélectionné. Les contrôles utilisent le navigateur et Python standard; GCC avec OpenMP reste requis pour compiler le solveur.
+
 ### Prérequis
 
 - GCC avec OpenMP. Sous Windows, installez un GCC MinGW-w64 (par exemple MSYS2) avec son dossier bin dans PATH. WSL peut suivre les commandes Linux.
@@ -209,9 +219,10 @@ Après compilation, exécutez les tests de correction :
 
 ```bash
 python tests/test_color.py
+python tests/test_demo.py
 ```
 
-Les tests couvrent notamment le graphe vide, un singleton, un graphe sans arêtes, les bipartis, les cycles impairs, les graphes complets et les graphes déconnectés. Ils comparent aussi les versions séquentielles et OpenMP.
+Les tests couvrent notamment le graphe vide, un singleton, un graphe sans arêtes, les bipartis, les cycles impairs, les graphes complets et les graphes déconnectés. Ils comparent aussi les versions séquentielles et OpenMP. Les tests de l'interface valident les entrées, les réponses JSON, les quatre modes, les cas prédéfinis et les bornes exactes.
 
 Le générateur produit les familles déterministes, puis le benchmark calibre les graphes exacts et mesure les mêmes instances avec 1, 2, 4 et 8 threads :
 
@@ -262,7 +273,7 @@ Le traçage lance une résolution séparée après la mesure. La variante Gantt 
 
 ```text
 .
-├── .gitignore                                  # Binaries, caches, traces et graphes volumineux ignorés
+├── .gitignore                                  # Binaries, caches, traces et familles de graphes volumineuses ignorés
 ├── GUIDE_SOUTENANCE_EQUIPE.md                 # Cours visuel et playbook de défense
 ├── Makefile                                    # Compilation et raccourcis make test/graphs/benchmark
 ├── README.md                                   # Présente le projet et les commandes de démarrage
@@ -271,7 +282,7 @@ Le traçage lance une résolution séparée après la mesure. La variante Gantt 
 │   │   ├── cycle5.txt                          # Cycle impair à 5 sommets
 │   │   ├── exam_schedule.txt                   # Matrice de 6 examens
 │   │   └── exam_schedule_labels.json           # Signification des sommets
-│   └── generated/exact/g20.txt                 # Graphe G20 déterministe suivi par Git
+│   └── generated/exact/                        # Graphes déterministes G20, G24, G30 et G36 pour la démo
 ├── report/
 │   ├── rapport_coloriage_graphes.tex             # Source LaTeX du rapport
 │   └── rapport_reference.docx                    # Gabarit de styles Word sans contenu
@@ -311,14 +322,20 @@ Le traçage lance une résolution séparée après la mesure. La variante Gantt 
 │   ├── plot_results.mjs                        # Figures facultatives via sharp
 │   ├── plot_results.py                         # Figures Python à partir des CSV
 │   ├── run_all.ps1                             # Pipeline complet Windows
-│   └── set_pptx_metadata.py                    # Métadonnées PPTX
+│   ├── set_pptx_metadata.py                    # Métadonnées PPTX
+│   └── serve_demo.py                            # Service local et adaptateur JSON
 ├── src/
 │   └── coloring.c                              # Chargement, validation et quatre modes
+├── web/
+│   ├── app.js                                   # Éditeur SVG, résultats et graphiques
+│   ├── index.html                               # Interface locale
+│   └── styles.css                               # Mise en page responsive
 └── tests/
-    └── test_color.py                           # Vérifications de correction
+    ├── test_color.py                            # Vérifications du solveur
+    └── test_demo.py                             # Vérifications du service de démonstration
 ```
 
-Le graphe G20 est suivi par Git pour que la démo fonctionne sans génération préalable. Les autres entrées générées (G12, G16, G24, G30, G36 et les graphes gloutons) sont recréées par `scripts/generate_graphs.py` et ignorées par Git. `build/` contient le binaire compilé et `tmp/` sert aux fichiers temporaires locaux; ces répertoires ignorés ne sont pas des sources du dépôt.
+Les graphes G20, G24, G30 et G36 sont suivis par Git pour que les exemples avancés de la démo fonctionnent sans génération préalable. Les autres entrées générées (G12, G16 et les graphes gloutons) sont recréées par `scripts/generate_graphs.py` et ignorées par Git. `build/` contient le binaire compilé et `tmp/` sert aux fichiers temporaires locaux; ces répertoires ignorés ne sont pas des sources du dépôt.
 
 ## Pipeline Windows
 

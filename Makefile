@@ -14,7 +14,7 @@ MKDIR_BUILD = mkdir -p $(BUILD_DIR)
 REMOVE_BUILD = rm -rf $(BUILD_DIR)
 endif
 
-.PHONY: all clean test graphs benchmark report slides
+.PHONY: all clean test demo graphs benchmark report slides
 
 all: $(TARGET)
 
@@ -27,6 +27,10 @@ clean:
 
 test: $(TARGET)
 	python tests/test_color.py
+	python tests/test_demo.py
+
+demo: $(TARGET)
+	python scripts/serve_demo.py
 
 graphs:
 	python scripts/generate_graphs.py

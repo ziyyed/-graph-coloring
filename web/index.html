@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f7f4">
+  <title>Laboratoire de coloriage de graphes</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <a class="brand" href="/" aria-label="Accueil du laboratoire de coloriage de graphes">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 36 36"><path d="M8 10 18 6l10 8-3 13-14 2L6 18Z"/><path d="m8 10 9 9m1-13-1 13m11-5-11 5m8 8-8-13m-14 4 14-4m-2 13 2-13"/><circle cx="8" cy="10" r="3"/><circle cx="18" cy="6" r="3"/><circle cx="28" cy="14" r="3"/><circle cx="25" cy="27" r="3"/><circle cx="11" cy="29" r="3"/><circle cx="6" cy="18" r="3"/></svg>
+        </span>
+        <span class="brand-copy"><strong>Coloriage de graphes</strong><small>DÉMO D’ALGORITHMES · LOCAL</small></span>
+      </a>
+      <div class="service-state"><span class="state-dot"></span><span id="service-status">Vérification du solveur…</span></div>
+    </header>
+
+    <main>
+      <section class="intro-row">
+        <div>
+          <p class="eyebrow">Une preuve visuelle, arête par arête</p>
+          <h1>Vérifiez la coloration.</h1>
+          <p class="intro-copy">Créez un graphe, lancez les algorithmes C et examinez leurs résultats et leurs preuves.</p>
+        </div>
+        <div class="trust-note"><span class="trust-icon">✓</span><span><strong>Vérification indépendante</strong><small>L’interface vérifie chaque arête.</small></span></div>
+      </section>
+
+      <section class="workspace-grid">
+        <article class="panel editor-panel">
+          <div class="panel-heading">
+            <div><p class="eyebrow">01 · Graphe d’entrée</p><h2>Éditeur de graphe</h2></div>
+            <div class="graph-counts"><span><strong id="vertex-count">0</strong><small>sommets</small></span><i></i><span><strong id="edge-count">0</strong><small>arêtes</small></span></div>
+          </div>
+
+          <div class="editor-toolbar">
+            <label class="select-wrap" for="preset-select"><span class="sr-only">Charger un exemple de graphe</span>
+              <select id="preset-select" aria-label="Charger un exemple de graphe"></select><span class="chevron">⌄</span>
+            </label>
+            <button id="add-vertex" class="quiet-button" type="button"><span class="button-plus">＋</span> Ajouter un sommet</button>
+            <button id="edge-mode" class="quiet-button" type="button"><span class="button-edge">⌁</span> Relier</button>
+            <button id="rearrange-graph" class="quiet-button" type="button" title="Replacer les sommets automatiquement">Réorganiser</button>
+            <button id="remove-selected" class="icon-button" type="button" title="Supprimer l’élément sélectionné" aria-label="Supprimer l’élément sélectionné">⌫</button>
+          </div>
+
+          <div class="editor-tabs" role="tablist" aria-label="Mode de saisie du graphe">
+            <button id="graph-tab" class="editor-tab active" type="button" role="tab" aria-selected="true" aria-controls="graph-view">Graphe</button>
+            <button id="matrix-tab" class="editor-tab" type="button" role="tab" aria-selected="false" aria-controls="matrix-view">Matrice d’adjacence</button>
+          </div>
+          <div id="graph-view" class="editor-view" role="tabpanel" aria-labelledby="graph-tab">
+            <div class="canvas-wrap" id="canvas-wrap">
+            <svg id="editor-graph" class="graph-canvas" viewBox="0 0 760 440" role="img" aria-label="Graphe modifiable. Faites glisser les sommets pour les déplacer. Choisissez Relier pour ajouter une arête."></svg>
+            <div id="empty-hint" class="empty-hint" hidden><span>◌</span><strong>Le graphe est vide</strong><small>Ajoutez un sommet ou choisissez un exemple.</small></div>
+            <div id="edge-hint" class="canvas-hint" hidden>Choisissez deux sommets à relier <button id="cancel-edge" type="button" aria-label="Annuler le mode Relier">×</button></div>
+            </div>
+          </div>
+          <div id="matrix-view" class="matrix-view" role="tabpanel" aria-labelledby="matrix-tab" hidden>
+            <label class="sr-only" for="matrix-input">Matrice d’adjacence du graphe</label>
+            <textarea id="matrix-input" spellcheck="false" aria-describedby="matrix-help" placeholder="5\n01001\n10100\n01010\n00101\n10010"></textarea>
+            <div class="matrix-actions"><small id="matrix-help">Nombre de sommets sur la première ligne, puis n lignes de 0 et 1. La matrice doit être carrée, symétrique et sans boucle.</small><button id="apply-matrix" class="quiet-button" type="button">Appliquer la matrice</button></div>
+            <div id="matrix-status" class="matrix-status" aria-live="polite">La matrice décrit un graphe non orienté.</div>
+          </div>
+          <div class="editor-footer"><span><kbd>Glisser</kbd> pour déplacer <span class="dot-sep">·</span> <kbd>Relier</kbd> puis choisir deux sommets</span><button id="clear-graph" class="text-button" type="button">Effacer le graphe</button></div>
+
+          <div class="run-controls">
+            <div class="run-options">
+              <label>Algorithme
+                <select id="mode-select">
+                  <option value="greedy-seq">Glouton · séquentiel</option>
+                  <option value="greedy-omp">Glouton · OpenMP</option>
+                  <option value="exact-seq">Exact · séquentiel</option>
+                  <option value="exact-omp">Exact · OpenMP</option>
+                </select>
+              </label>
+              <label>Fils d’exécution
+                <input id="threads-input" type="number" min="1" max="256" value="4">
+              </label>
+              <label>Répétitions
+                <select id="repeat-select"><option value="3" selected>3 mesures</option><option value="5">5 mesures</option><option value="10">10 mesures</option></select>
+              </label>
+            </div>
+            <div class="run-actions">
+              <button id="run-selected" class="primary-button" type="button"><span>▶</span> Exécuter ce mode</button>
+              <button id="compare-all" class="secondary-button" type="button"><span>⇄</span> Comparer les 4 modes</button>
+            </div>
+            <div id="run-status" class="run-status" aria-live="polite"><span class="status-icon">i</span><span>Choisissez un exemple ou créez un graphe, puis lancez un algorithme.</span></div>
+          </div>
+        </article>
+
+        <aside class="panel explanation-panel">
+          <div class="panel-heading"><div><p class="eyebrow">02 · Interpréter le résultat</p><h2>Guide de vérification</h2></div><span class="shield-mark">✓</span></div>
+          <div class="claim-card greedy-claim"><span class="claim-tag">GLOUTON</span><div><strong>Une coloration valide garantit une solution.</strong><p>Son nombre de couleurs est une borne supérieure de χ(G). Le glouton ne garantit pas le minimum.</p></div></div>
+          <div class="claim-card exact-claim"><span class="claim-tag">EXACT</span><div><strong>Le premier K réalisable certifie χ(G).</strong><p>L’interface vérifie que χ couleurs suffisent et, si χ &gt; 1, que χ−1 couleurs ne suffisent pas.</p></div></div>
+          <div class="explanation-divider"></div>
+          <div class="legend-title"><span>LÉGENDE DES COULEURS</span><small>Deux sommets voisins doivent différer</small></div>
+          <div class="color-legend" id="color-legend"></div>
+          <div class="mini-equation"><span class="equation-icon">∴</span><p><strong>Coloration valide</strong><br><code>{u, v} ∈ E ⇒ couleur(u) ≠ couleur(v)</code></p></div>
+          <div class="reference-case"><span class="reference-icon">↗</span><p><strong>Exemple : C₅</strong><small>Avec deux couleurs, le dernier sommet reste bloqué; trois suffisent.</small></p><button id="load-c5" type="button" aria-label="Charger le cycle C5">→</button></div>
+        </aside>
+      </section>
+
+      <section class="results-section">
+        <div class="results-header"><div><p class="eyebrow">03 · Résultats vérifiables</p><h2>Résultats des algorithmes</h2></div><div class="result-context" id="result-context">Aucune exécution</div></div>
+        <div id="results-empty" class="results-empty"><span class="empty-spark">✳</span><div><strong>Vos résultats apparaîtront ici</strong><small>Chaque carte présente la coloration, sa vérification indépendante et le graphe.</small></div></div>
+        <div id="result-cards" class="result-grid"></div>
+      </section>
+
+      <section class="charts-grid">
+        <article class="panel chart-panel">
+          <div class="chart-heading"><div><p class="eyebrow">PERFORMANCES</p><h3>Temps par algorithme</h3><small>Médiane des mesures C · varie selon la machine</small></div><span class="chart-unit">TEMPS</span></div>
+          <div id="runtime-chart" class="bar-chart empty-chart"><span>Lancez un algorithme pour afficher son temps.</span></div>
+          <div class="chart-footnote"><span class="footnote-dot"></span>Le temps mesuré couvre le solveur, pas le chargement du graphe ni l’affichage.</div>
+        </article>
+        <article class="panel chart-panel">
+          <div class="chart-heading"><div><p class="eyebrow">QUALITÉ DE LA SOLUTION</p><h3>Nombre de couleurs</h3><small>Comparez les bornes supérieures et les χ certifiés</small></div><span class="chart-unit">COULEURS</span></div>
+          <div id="colors-chart" class="bar-chart empty-chart"><span>Lancez un algorithme pour comparer les colorations.</span></div>
+          <div class="chart-footnote"><span class="footnote-dot quality-dot"></span>Le glouton donne une borne supérieure; l’algorithme exact certifie le minimum.</div>
+        </article>
+        <article class="panel chart-panel">
+          <div class="chart-heading"><div><p class="eyebrow">COMPARAISON OPENMP</p><h3>Accélération</h3><small>Temps séquentiel ÷ temps OpenMP</small></div><span class="chart-unit">SPEEDUP</span></div>
+          <div id="speedup-chart" class="bar-chart empty-chart"><span>Comparez les modes séquentiels et OpenMP.</span></div>
+          <div class="chart-footnote"><span class="footnote-dot"></span>Une valeur supérieure à 1 indique une exécution plus rapide avec OpenMP.</div>
+        </article>
+        <article class="panel chart-panel">
+          <div class="chart-heading"><div><p class="eyebrow">UTILISATION DES THREADS</p><h3>Efficacité parallèle</h3><small>Accélération ÷ nombre de threads</small></div><span class="chart-unit">EFFICACITÉ</span></div>
+          <div id="efficiency-chart" class="bar-chart empty-chart"><span>Les deux temps d’un même algorithme sont nécessaires.</span></div>
+          <div class="chart-footnote"><span class="footnote-dot quality-dot"></span>Mesure indicative, dépendante de la machine et de la taille du graphe.</div>
+        </article>
+      </section>
+
+      <footer class="page-footer"><span>Exécution locale · le solveur C reste la référence.</span><span>Délai maximal : 45 s par calcul <i>·</i> Limite de l’éditeur : 64 sommets</span></footer>
+    </main>
+  </div>
+  <script src="/app.js" defer></script>
+</body>
+</html>
