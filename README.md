@@ -6,11 +6,11 @@
 ![GCC](https://img.shields.io/badge/compilateur-GCC-A42E2B?logo=gnu&logoColor=white)
 ![Python](https://img.shields.io/badge/outils-Python_3-3776AB?logo=python&logoColor=white)
 
-**Équipe : Zied Chouk · Chayma Hakouna · Wirak**
+**Équipe : Zied Chouk, Chayma Hakouna et Wirak Jemli**
 
 Projet universitaire qui compare quatre façons de colorier un graphe : glouton séquentiel et OpenMP, recherche exacte séquentielle et OpenMP. Le dépôt contient le code C, les entrées, les mesures, les figures et les livrables.
 
-> Le glouton trouve rapidement une coloration valide et fournit une borne supérieure. Le backtracking essaie les nombres de couleurs croissants et certifie le nombre chromatique.
+> Le glouton trouve rapidement une coloration valide et fournit une borne supérieure. Le retour arrière (backtracking) essaie les nombres de couleurs croissants et certifie le nombre chromatique.
 
 ## Parcours du dépôt
 
@@ -41,9 +41,9 @@ Le même modèle transforme les conflits entre examens en créneaux compatibles 
 
 Pour comprendre pourquoi deux couleurs échouent sur C₅, l’arbre réduit montre les deux branches possibles et l’impasse au cinquième sommet :
 
-![Arbre de backtracking de C5 avec deux couleurs](results/figures/arbre_backtracking_c5_k2.png)
+![Arbre de retour arrière de C5 avec deux couleurs](results/figures/arbre_backtracking_c5_k2.png)
 
-L'accélération du backtracking compare le temps séquentiel au temps OpenMP selon le nombre de threads p :
+L'accélération du retour arrière compare le temps séquentiel au temps OpenMP selon le nombre de fils p :
 
 ![Accélération du solveur exact](results/figures/speedup_exact.png)
 
@@ -171,7 +171,7 @@ Un graphe non orienté est G=(V,E). Un sommet représente un objet, une arête r
 - greedy-seq et greedy-omp produisent une coloration propre dans l'ordre des sommets du fichier. Leur nombre de couleurs est une borne supérieure de χ(G), pas une preuve de minimalité.
 - exact-seq et exact-omp essaient K=1,2,… jusqu'à la première coloration valide. Le premier succès certifie χ(G).
 - Avec une matrice, chaque algorithme balaie jusqu'à n cases pour chacun des n sommets. Le glouton est donc Θ(n²), même si m=0.
-- La décision « le graphe est-il 3-coloriable ? » est NP-complète en général. Le backtracking peut avoir un arbre exponentiel; il vise ici des graphes de taille modérée.
+- La décision « le graphe est-il 3-coloriable ? » est NP-complète en général. Le retour arrière peut avoir un arbre exponentiel; il vise ici des graphes de taille modérée.
 
 ## Interface en ligne de commande
 

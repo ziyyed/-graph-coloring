@@ -46,8 +46,74 @@ function addRect(slide, left, top, width, height, fill, options = {}) {
     name: options.name,
     position: { left, top, width, height, rotation: options.rotation ?? 0 },
     fill,
-    line: { style: "solid", fill: options.line ?? fill, width: options.lineWidth ?? 0 },
+    line: { style: options.lineStyle ?? "solid", fill: options.line ?? fill, width: options.lineWidth ?? 0 },
   });
+}
+
+function addSequenceParticipant(slide, x, label, options = {}) {
+  const width = options.width ?? 176;
+  const headerTop = options.top ?? 154;
+  const bodyTop = options.bodyTop ?? 204;
+  const bodyBottom = options.bodyBottom ?? 578;
+  const shape = addRect(slide, x - width / 2, headerTop, width, 48, C.navy, {
+    geometry: "roundRect",
+    line: C.navy,
+    lineWidth: 1,
+  });
+  shape.text = label;
+  shape.text.style = {
+    typeface: FONT,
+    fontSize: options.fontSize ?? 18,
+    bold: true,
+    color: C.white,
+    alignment: "center",
+    verticalAlignment: "middle",
+    autoFit: "shrinkText",
+    insets: 4,
+  };
+  addRect(slide, x - 1, bodyTop, 2, bodyBottom - bodyTop, C.line);
+  return x;
+}
+
+function addSequenceNote(slide, top, text, options = {}) {
+  const left = options.left ?? 82;
+  const width = options.width ?? 1116;
+  const height = options.height ?? 34;
+  const color = options.accent ?? C.pale;
+  addRect(slide, left, top, width, height, color, {
+    geometry: "roundRect",
+    line: options.line ?? C.line,
+    lineWidth: 1,
+  });
+  addText(slide, left + 12, top + 2, width - 24, height - 4, text, {
+    size: options.size ?? 18,
+    bold: options.bold ?? false,
+    color: options.textColor ?? C.ink,
+    align: options.align ?? "center",
+  });
+}
+
+function addSequenceMessage(slide, fromX, toX, y, text, options = {}) {
+  if (toX <= fromX) throw new Error("Les messages de séquence doivent aller de gauche à droite.");
+  slide.shapes.add({
+    geometry: "connector",
+    kind: "straight",
+    position: { left: fromX, top: y, width: toX - fromX, height: 0 },
+    line: { style: options.dashed ? "dashed" : "solid", fill: options.color ?? C.teal, width: 2 },
+    tail: { type: "arrow", width: "sm", length: "sm" },
+  });
+  addText(slide, fromX + 8, y - 31, toX - fromX - 16, 27, text, {
+    size: options.size ?? 18,
+    bold: options.bold ?? false,
+    color: options.textColor ?? C.ink,
+    align: "center",
+  });
+}
+
+function addMachineNote(slide, top = 642) {
+  addText(slide, 82, top, 1116, 20,
+    "Résultats dépendants de la machine et de sa charge.",
+    { size: 14, italic: true, color: C.muted, align: "center" });
 }
 
 function addBase(presentation, title, number, section = "COLORIAGE DE GRAPHES") {
@@ -109,7 +175,8 @@ function addTable(slide, values, position, columnWidths = undefined) {
   const header = table.cells.block({ row: 0, column: 0, rowCount: 1, columnCount: columns });
   header.fill = C.navy;
   header.textStyle.color = C.white;
-  header.textStyle.fontSize = 17;
+  header.textStyle.fontSize = 18;
+  header.textStyle.typeface = FONT;
   header.textStyle.bold = true;
   header.textStyle.alignment = "center";
   for (let row = 1; row < rows; row++) {
@@ -117,6 +184,7 @@ function addTable(slide, values, position, columnWidths = undefined) {
     range.fill = row % 2 === 0 ? "#EDF2F3" : C.white;
     range.textStyle.color = C.ink;
     range.textStyle.fontSize = 16;
+    range.textStyle.typeface = FONT;
   }
   return table;
 }
@@ -172,14 +240,17 @@ function addGraphDrawing(slide, { labels, edges, colors, left, top, width, heigh
 
 function exactTables(slide) {
   addTable(slide, [
-    ["Algorithme", "Meilleur", "Moyen observé", "Pire", "Mémoire auxiliaire"],
-    ["Glouton, matrice", "Θ(n²)", "Θ(n²)", "Θ(n²)", "O(n)"],
-    ["Décision à K couleurs", "Θ(n) si échec rapide", "moyenne sur G(n, 0,45)", "O(n Kⁿ)", "O(n) + pile O(n)"],
-    ["Recherche de χ(G)", "Θ(n²) si χ=1", "mesures par taille", "O(n Σ kⁿ), k=1..χ", "O(n) + pile O(n)"],
-    ["Exact OpenMP", "selon l'arbre", "mesures par thread", "ordre exponentiel", "O(n) par copie active"],
-  ], { left: 72, top: 185, width: 1136, height: 330 });
-  addText(slide, 76, 550, 1120, 88,
-    "n = |V|, m = |E|. La matrice occupe Θ(n²). Le glouton lit toute ligne pour chaque sommet, même si m = 0. Au backtracking, chaque nœud a jusqu'à K choix et le contrôle balaie jusqu'à n cases. Un échec rapide coûte Θ(n); une solution à K=1 peut demander Θ(n²).",
+    ["Méthode", "Temps au pire", "Mémoire auxiliaire"],
+    ["Glouton sur matrice", "Θ(n²)", "Θ(n)"],
+    ["Décision exacte, K fixé", "O(n Kⁿ)", "Θ(n)"],
+    ["Calcul de χ(G)", "O(n · Σ(Kⁿ), K = 1…χ(G))", "Θ(n)"],
+  ], { left: 82, top: 184, width: 1116, height: 300 }, [360, 440, 316]);
+  addText(slide, 92, 514, 510, 82,
+    "La matrice d’adjacence occupe Θ(n²), en plus de la mémoire auxiliaire.",
+    { size: 22, bold: true, color: C.ink });
+  addRect(slide, 622, 515, 2, 78, C.line);
+  addText(slide, 656, 514, 540, 82,
+    "Pour χ(G), on teste K = 1, 2, … en séquence. Le premier K faisable est optimal.",
     { size: 22, color: C.ink });
 }
 
@@ -190,7 +261,7 @@ function addGantt(slide, events) {
   const x0 = 150, chartWidth = 930, y0 = 210, rowGap = compact ? 182 : 86, barHeight = compact ? 48 : 38;
   const axisY = y0 + threads.length * rowGap - 20;
   addText(slide, 82, 156, 1120, 34,
-    `G36, K = 6, ${threads.length} threads. Le traçage séparé journalise les tâches feuilles créées au niveau 2.`,
+    `G36, K = 6, ${threads.length} fils. Le traçage séparé journalise les tâches feuilles créées au niveau 2.`,
     { size: 20, color: C.muted });
   threads.forEach((thread, index) => {
     const y = y0 + index * rowGap;
@@ -228,6 +299,7 @@ function addGantt(slide, events) {
 }
 
 export function buildDeck(presentation, data) {
+  presentation.theme.defaultFont = FONT;
   const { summary, exactSelection, exactManifest, greedyManifest, events, eventsTwo, eventsFour } = data;
   const exactLargest = exactSelection.reduce((a, b) => a.n > b.n ? a : b);
   const exactName = exactLargest.name;
@@ -248,7 +320,7 @@ export function buildDeck(presentation, data) {
     addText(slide, 124, 402, 990, 48, "Complexité algorithmique et parallélisation OpenMP", { size: 26, color: C.muted });
     addRect(slide, 124, 514, 500, 2, C.line);
     addText(slide, 124, 542, 900, 50, "Implémentations, analyse et étude expérimentale", { size: 21, color: C.ink });
-    addText(slide, 124, 614, 1080, 28, "Zied Chouk  ·  Chayma Hakouna  ·  Wirak", { size: 17, color: C.muted });
+    addText(slide, 124, 614, 1080, 28, "Zied Chouk, Chayma Hakouna et Wirak Jemli", { size: 17, color: C.muted });
     addNotes(slide, `Présentation de projet. ${sourceGeneral}`);
   }
 
@@ -325,7 +397,7 @@ export function buildDeck(presentation, data) {
   // 6. Exact method.
   {
     const slide = addBase(presentation, "Retour sur trace", 6);
-    addText(slide, 82, 175, 515, 50, "Décider pour une valeur de K", { size: 27, bold: true, color: C.teal });
+    addText(slide, 82, 175, 515, 50, "Retour arrière (backtracking), test à K fixé", { size: 24, bold: true, color: C.teal });
     addText(slide, 82, 230, 510, 300,
       "Essayer une couleur au sommet courant.\n\nSi aucun voisin n'a cette couleur, descendre d'un niveau.\n\nSi toutes les couleurs échouent, annuler l'affectation et remonter.",
       { size: 23, color: C.ink });
@@ -340,56 +412,60 @@ export function buildDeck(presentation, data) {
 
   // 7. Complexity.
   {
-    const slide = addBase(presentation, "Complexité avec matrice d'adjacence", 7);
+    const slide = addBase(presentation, "Complexité temporelle et spatiale des algorithmes", 7);
     exactTables(slide);
-    addNotes(slide, `Pour le cas moyen, préciser la distribution utilisée. Il n'existe pas une borne moyenne serrée qui s'applique à toutes les distributions de graphes. Le rapport mesure les instances G(n,p) et répète les exécutions. ${sourceComplexity}`);
+    addNotes(slide, `La matrice commune occupe Θ(n²) octets. Pour le glouton, chaque sommet entraîne le balayage complet d'une ligne de n cases. Pour le test exact à K fixé, l'arbre a au plus Kⁿ affectations candidates et chaque contrôle peut examiner n voisins, d'où O(n Kⁿ). Calculer χ(G) relance ces tests successivement de K=1 à χ(G). Le premier K faisable certifie l'optimalité. L'espace auxiliaire séquentiel reste Θ(n) pour les couleurs et la pile. Le cas moyen dépend de la famille de graphes, de l'ordre des sommets et de l'exploration effective; il n'existe pas une borne moyenne universelle. ${sourceComplexity}`);
   }
 
   // 8. Parallel greedy.
   {
-    const slide = addBase(presentation, "Glouton OpenMP", 8);
-    addText(slide, 82, 170, 1090, 44, "La dépendance entre sommets conserve l'ordre externe séquentiel.", { size: 24, bold: true, color: C.ink });
-    const xs = [92, 475, 858];
-    const labels = [
-      ["Sommet v", "état précédent"],
-      ["Voisins de v", "balayage omp for"],
-      ["Couleur", "single après barrière"],
-    ];
-    labels.forEach((pair, i) => {
-      addText(slide, xs[i], 290, 260, 44, pair[0], { size: 25, bold: true, color: C.teal, align: "center" });
-      addText(slide, xs[i], 344, 260, 86, pair[1], { size: 20, color: C.muted, align: "center" });
-      if (i < 2) addRect(slide, xs[i] + 290, 328, 70, 3, C.orange);
+    const slide = addBase(presentation, "Le glouton OpenMP se synchronise à chaque sommet", 8);
+    const x = [172, 407, 642, 877, 1112];
+    const participants = ["Fil maître", "Équipe OpenMP", "Matrice A", "Marques interdites", "Couleurs affectées"];
+    participants.forEach((label, i) => addSequenceParticipant(slide, x[i], label));
+
+    addSequenceNote(slide, 211, "Pour chaque sommet v, la boucle externe reste séquentielle.", { size: 18 });
+    addSequenceMessage(slide, x[0], x[3], 273, "single : effacer les marques");
+    addSequenceNote(slide, 292, "Barrière implicite du single", { height: 30, size: 16 });
+    addSequenceMessage(slide, x[0], x[1], 347, "omp for : répartir u", { bold: true });
+    addSequenceMessage(slide, x[1], x[2], 391, "lire A[v,u]");
+    addSequenceMessage(slide, x[1], x[3], 431, "écriture atomique : couleur interdite", { color: C.orange, size: 16 });
+    addSequenceNote(slide, 449, "Barrière implicite du omp for : toutes les marques sont visibles", { height: 30, size: 16 });
+    addSequenceMessage(slide, x[0], x[4], 515, "single : choisir puis écrire la première couleur libre", { bold: true });
+    addSequenceNote(slide, 534, "Barrière implicite du single avant le sommet suivant", { height: 30, size: 16 });
+    addSequenceNote(slide, 584, "3 barrières implicites par sommet : les deux single et le omp for.", {
+      height: 48, size: 20, bold: true, accent: "#E6F1EF", line: C.teal, textColor: C.teal,
     });
-    addText(slide, 82, 476, 1090, 86,
-      "Le tableau forbidden est partagé. Les marques utilisent atomic write ; la barrière implicite garantit que single lit les couleurs interdites après les voisins.",
-      { size: 22, color: C.ink });
-    addNotes(slide, `La version parallèle n'affecte pas plusieurs sommets simultanément. Les couleurs des voisins viennent d'étapes précédentes et déterminent la couleur du sommet courant. Les atomic write empêchent les écritures concurrentes ordinaires dans forbidden. ${sourceParallel}`);
+    addNotes(slide, `La boucle externe conserve l'ordre des sommets car la couleur de v dépend des précédents. Un single remet d'abord forbidden à zéro. omp for distribue les colonnes u de la ligne A[v,u]. Plusieurs fils peuvent interdire la même couleur, donc atomic write protège cette marque. La barrière du omp for termine le balayage avant qu'un single choisisse la première couleur libre et l'affecte à v. Les deux single et le omp for ont chacun une barrière implicite. ${sourceParallel}`);
   }
 
   // 9. Tasks and synchronization.
   {
-    const slide = addBase(presentation, "Backtracking parallèle avec tâches", 9);
-    const nodes = [
-      [640, 205, "État racine"], [420, 330, "Couleur 1"], [640, 330, "Couleur 2"], [860, 330, "Couleur 3"],
-      [360, 470, "Sous-arbre"], [520, 470, "Sous-arbre"], [690, 470, "Sous-arbre"], [850, 470, "Sous-arbre"], [1010, 470, "Sous-arbre"],
+    const slide = addBase(presentation, "Les tâches isolent les branches du retour arrière exact", 9);
+    const x = [166, 355, 544, 733, 922, 1111];
+    addRect(slide, 496, 326, 474, 151, "#EDF4F3", { line: "#C7D8D6", lineWidth: 1 });
+    const participants = [
+      "Fil racine", "Ordonnanceur", "Fil A", "Fil B",
+      "Graphe partagé", "Résultat partagé",
     ];
-    const links = [[0,1],[0,2],[0,3],[1,4],[1,5],[2,6],[2,7],[3,8]];
-    for (const [a, b] of links) {
-      const [x1,y1] = nodes[a], [x2,y2] = nodes[b];
-      const dx = x2-x1, dy = y2-y1, length = Math.sqrt(dx*dx+dy*dy);
-      addRect(slide, (x1+x2)/2-length/2, (y1+y2)/2-1, length, 2, C.line, { rotation: Math.atan2(dy,dx)*180/Math.PI });
-    }
-    nodes.forEach(([x,y,label], i) => {
-      const color = i === 0 ? C.navy : (i < 4 ? C.teal : C.white);
-      const shape = slide.shapes.add({ geometry: "ellipse", position: { left: x-58, top: y-31, width: 116, height: 62 }, fill: color,
-        line: { style: "solid", fill: i < 4 ? color : C.line, width: 1 } });
-      shape.text = label;
-      shape.text.style = { typeface: FONT, fontSize: 16, bold: true, color: i < 4 ? C.white : C.ink, alignment: "center", verticalAlignment: "middle", autoFit: "shrinkText", insets: 3 };
-    });
-    addText(slide, 82, 550, 1080, 88,
-      "Graphe partagé en lecture seule. Chaque tâche possède son tableau de couleurs. atomic lit et publie solution_found ; critical copie la solution. taskwait termine les enfants.",
-      { size: 20, color: C.ink });
-    addNotes(slide, `parallel crée l'équipe, single lance la racine, task distribue les branches et taskwait attend les enfants. L'état de coloration n'est jamais partagé entre branches. La profondeur et le plafond du nombre de tâches limitent l'ordonnancement. ${sourceParallel}`);
+    participants.forEach((label, i) => addSequenceParticipant(slide, x[i], label, {
+      width: 164, fontSize: 18, bodyTop: 202, bodyBottom: 584,
+    }));
+    addSequenceNote(slide, 210, "Chaque branche reçoit une copie indépendante du tableau de couleurs.", { size: 18 });
+    addSequenceMessage(slide, x[0], x[1], 267, "task : copie privée A");
+    addSequenceMessage(slide, x[0], x[1], 302, "task : copie privée B");
+    addSequenceMessage(slide, x[1], x[2], 345, "planifier A");
+    addSequenceMessage(slide, x[1], x[3], 380, "planifier B");
+    addSequenceMessage(slide, x[2], x[4], 421, "tester une couleur, lire le graphe");
+    addSequenceMessage(slide, x[3], x[4], 453, "tester une couleur, lire le graphe");
+    addSequenceMessage(slide, x[2], x[5], 493, "critical : copier la solution", { size: 16 });
+    addSequenceMessage(slide, x[2], x[5], 526, "atomic write : solution_trouvee = 1", { color: C.orange, size: 16 });
+    addSequenceNote(slide, 545, "Les autres branches lisent le drapeau atomique et arrêtent leur recherche.", { height: 30, size: 16 });
+    addSequenceNote(slide, 583, "taskwait : le parent attend ses tâches enfants", { height: 30, size: 16 });
+    addText(slide, 82, 623, 1116, 27,
+      "Profondeur configurable : 1 à 4 ; plafond : 8 192 tâches. Au plafond, la branche continue localement.",
+      { size: 16, color: C.muted, align: "center" });
+    addNotes(slide, `parallel forme l'équipe et single lance la racine. Le graphe reste partagé en lecture seule. Chaque branche reçoit son propre tableau de couleurs, transmis à la tâche avec firstprivate. L'ordonnanceur peut exécuter ces branches sur différents fils. À la solution complète, critical protège la copie du tableau gagnant et atomic write publie solution_found après cette copie. Les autres branches lisent ce drapeau atomique et quittent leur recherche de façon coopérative; aucun omp cancel n'est utilisé. taskwait attend les enfants avant la fin de l'appel parent. La création de tâches s'arrête à la profondeur configurée, de 1 à 4, ou au plafond de 8 192. Les autres branches continuent localement. ${sourceParallel}`);
   }
 
   // 10. Real-world example.
@@ -417,7 +493,7 @@ export function buildDeck(presentation, data) {
   {
     const slide = addBase(presentation, "Mesures exactes et protocole", 11);
     addTable(slide, [
-      ["Graphe", "Séquentiel", "1 thread", "2 threads", "4 threads", "8 threads"],
+      ["Graphe", "Séquentiel", "1 fil", "2 fils", "4 fils", "8 fils"],
       ...exactSelection.map(graph => [
         graph.name,
         formatMeasuredTime(summaryRow(summary, graph.name, "exact-seq", 1).mean_seconds),
@@ -425,16 +501,21 @@ export function buildDeck(presentation, data) {
       ]),
     ], { left: 82, top: 174, width: 1110, height: 236 }, [120, 198, 198, 198, 198, 198]);
     addText(slide, 94, 438, 1060, 138,
-      "Mesures : 1 échauffement, puis 5 répétitions, avec 1, 2, 4 et 8 threads.\nLes mêmes graphes sont chargés une fois ; l’entrée et la vérification sont hors chronométrage.\nUn lot amortit la granularité de l’horloge sur les petits cas.",
+      "Mesures : 1 échauffement, puis 5 répétitions, avec 1, 2, 4 et 8 fils.\nLes mêmes graphes sont chargés une fois ; l’entrée et la vérification sont hors chronométrage.\nUn lot amortit la granularité de l’horloge sur les petits cas.",
       { size: 21, color: C.ink });
-    addNotes(slide, `Les lignes G20 à G36 sont les instances exactes retenues après calibration séquentielle sous 60 secondes. Les temps sont des moyennes en millisecondes pour les petits cas et en secondes pour les autres. Un échauffement précède cinq répétitions à 1, 2, 4 et 8 threads. Le chargement et la validation sont hors chronométrage ; un lot amortit la granularité de l'horloge sur les petits cas. ${sourceParallel}`);
+    addNotes(slide, `Les lignes G20 à G36 sont les instances exactes retenues après calibration séquentielle sous 60 secondes. Les temps sont des moyennes en millisecondes pour les petits cas et en secondes pour les autres. Un échauffement précède cinq répétitions à 1, 2, 4 et 8 fils. Le chargement et la validation sont hors chronométrage ; un lot amortit la granularité de l'horloge sur les petits cas. ${sourceParallel}`);
   }
 
   // 12. Runtime chart pair.
   {
-    const slide = addBase(presentation, "Temps moyen selon le nombre de threads", 12);
-    addText(slide, 78, 152, 530, 34, `Glouton, ${greedyName}`, { size: 22, bold: true, color: C.teal, align: "center" });
-    addText(slide, 668, 152, 530, 34, `Backtracking, ${exactName}`, { size: 22, bold: true, color: C.orange, align: "center" });
+    const greedy4Speedup = Number(summaryRow(summary, greedyName, "greedy-omp", 4).speedup_vs_sequential);
+    const exact4Speedup = Number(summaryRow(summary, exactName, "exact-omp", 4).speedup_vs_sequential);
+    const finding = greedy4Speedup < 1 && exact4Speedup > 1
+      ? "À 4 fils, le glouton ralentit et l’exact accélère"
+      : "Temps moyen selon l’algorithme et le nombre de fils";
+    const slide = addBase(presentation, finding, 12);
+    addText(slide, 78, 152, 530, 34, `Glouton sur ${greedyName}`, { size: 22, bold: true, color: C.teal, align: "center" });
+    addText(slide, 668, 152, 530, 34, `Retour arrière exact sur ${exactName}`, { size: 22, bold: true, color: C.orange, align: "center" });
     const greedySequential = Number(summaryRow(summary, greedyName, "greedy-seq", 1).mean_seconds);
     const greedyParallel = [1,2,4,8].map(p => Number(summaryRow(summary, greedyName, "greedy-omp", p).mean_seconds));
     const exactSequential = Number(summaryRow(summary, exactName, "exact-seq", 1).mean_seconds);
@@ -449,14 +530,16 @@ export function buildDeck(presentation, data) {
     addText(slide, 662, 600, 540, 32,
       `Référence séquentielle : ${formatSeconds(exactSequential)} s`,
       { size: 17, color: C.muted, align: "center" });
-    addNotes(slide, `Le glouton parallèle est plus lent que sa base séquentielle sur cette machine, car la boucle externe reste séquentielle et chaque sommet introduit des synchronisations. Le backtracking accélère sur les tailles retenues. Les résultats sont les moyennes des répétitions. ${sourceParallel}`);
+    addMachineNote(slide, 638);
+    addNotes(slide, `Sur ${greedyName}, le glouton passe de ${formatSeconds(greedySequential)} s en séquentiel à ${formatSeconds(greedyParallel[2])} s à quatre fils. Sur ${exactName}, le retour arrière passe de ${formatSeconds(exactSequential)} s à ${formatSeconds(exactParallel[2])} s. Les barrières pénalisent le glouton, tandis que les tâches donnent plus de travail parallèle à la recherche exacte. Ces moyennes dépendent de la machine. ${sourceParallel}`);
   }
 
   // 13. Speedup.
   {
-    const slide = addBase(presentation, "Accélération parallèle", 13);
-    addText(slide, 78, 152, 530, 34, `Glouton, ${greedyName}`, { size: 22, bold: true, color: C.teal, align: "center" });
-    addText(slide, 668, 152, 530, 34, `Backtracking, ${exactName}`, { size: 22, bold: true, color: C.orange, align: "center" });
+    const exactSpeedup8 = Number(summaryRow(summary, exactName, "exact-omp", 8).speedup_vs_sequential);
+    const slide = addBase(presentation, `Retour arrière exact sur ${exactName} : S(8) = ${exactSpeedup8.toFixed(2).replace(".", ",")}`, 13);
+    addText(slide, 78, 152, 530, 34, `Glouton sur ${greedyName}`, { size: 22, bold: true, color: C.teal, align: "center" });
+    addText(slide, 668, 152, 530, 34, `Retour arrière exact sur ${exactName}`, { size: 22, bold: true, color: C.orange, align: "center" });
     const ideal = [1,2,4,8];
     const greedyS = ideal.map(p => Number(summaryRow(summary, greedyName, "greedy-omp", p).speedup_vs_sequential));
     const exactS = ideal.map(p => Number(summaryRow(summary, exactName, "exact-omp", p).speedup_vs_sequential));
@@ -464,30 +547,36 @@ export function buildDeck(presentation, data) {
       series: [{ name: "Mesuré", values: greedyS, color: C.teal }, { name: "Idéal", values: ideal, color: C.navy, dash: "dashed", width: 2 }], yFormat: "0.0" });
     lineChart(slide, { left: 654, top: 190, width: 560, height: 400, categories: threadCategories,
       series: [{ name: "Mesuré", values: exactS, color: C.orange }, { name: "Idéal", values: ideal, color: C.navy, dash: "dashed", width: 2 }], yFormat: "0.0" });
-    addText(slide, 82, 605, 1100, 36, "Speedup : S(p) = Tₛ / Tₚ", { size: 21, bold: true, color: C.ink, align: "center" });
-    addNotes(slide, `L'accélération idéale est S(p)=p. Les calculs utilisent les temps moyens du séquentiel et de la variante OpenMP de chaque graphe. ${sourceParallel}`);
+    addText(slide, 82, 602, 1100, 32, "Accélération : S(p) = Tₛ / Tₚ", { size: 20, bold: true, color: C.ink, align: "center" });
+    addMachineNote(slide, 638);
+    addNotes(slide, `La ligne pointillée représente l'idéal S(p)=p. Pour ${exactName}, S(4)=${Number(summaryRow(summary, exactName, "exact-omp", 4).speedup_vs_sequential).toFixed(2)} et S(8)=${exactSpeedup8.toFixed(2)}. Pour ${greedyName}, S(4)=${Number(summaryRow(summary, greedyName, "greedy-omp", 4).speedup_vs_sequential).toFixed(3)}. Ce sont des mesures de ces instances sur cette machine, pas des garanties. ${sourceParallel}`);
   }
 
   // 14. Efficiency.
   {
-    const slide = addBase(presentation, "Efficacité parallèle", 14);
-    addText(slide, 78, 152, 530, 34, `Glouton, ${greedyName}`, { size: 22, bold: true, color: C.teal, align: "center" });
-    addText(slide, 668, 152, 530, 34, `Backtracking, ${exactName}`, { size: 22, bold: true, color: C.orange, align: "center" });
     const greedyE = [1,2,4,8].map(p => Number(summaryRow(summary, greedyName, "greedy-omp", p).efficiency));
     const exactE = [1,2,4,8].map(p => Number(summaryRow(summary, exactName, "exact-omp", p).efficiency));
+    const allBelowIdeal = [...greedyE, ...exactE].every(value => value <= 1);
+    const title = allBelowIdeal
+      ? "L’efficacité reste sous la référence idéale"
+      : "Efficacité selon l’algorithme et le nombre de fils";
+    const slide = addBase(presentation, title, 14);
+    addText(slide, 78, 152, 530, 34, `Glouton sur ${greedyName}`, { size: 22, bold: true, color: C.teal, align: "center" });
+    addText(slide, 668, 152, 530, 34, `Retour arrière exact sur ${exactName}`, { size: 22, bold: true, color: C.orange, align: "center" });
     lineChart(slide, { left: 52, top: 190, width: 560, height: 400, categories: threadCategories,
       series: [{ name: "Mesurée", values: greedyE, color: C.teal }, { name: "Efficacité idéale", values: [1,1,1,1], color: C.navy, dash: "dashed", width: 2 }], yFormat: "0.0" });
     lineChart(slide, { left: 654, top: 190, width: 560, height: 400, categories: threadCategories,
       series: [{ name: "Mesurée", values: exactE, color: C.orange }, { name: "Efficacité idéale", values: [1,1,1,1], color: C.navy, dash: "dashed", width: 2 }], yFormat: "0.0" });
-    addText(slide, 82, 605, 1100, 36, "Efficacité : E(p) = S(p) / p", { size: 21, bold: true, color: C.ink, align: "center" });
-    addNotes(slide, `Une efficacité supérieure à 1 peut apparaître à cause des variations de mesure, d'une meilleure répartition de la recherche ou de la granularité des lots. Elle ne signifie pas une efficacité physique supérieure à 100 % au sens absolu. ${sourceParallel}`);
+    addText(slide, 82, 602, 1100, 32, "Efficacité : E(p) = S(p) / p", { size: 20, bold: true, color: C.ink, align: "center" });
+    addMachineNote(slide, 638);
+    addNotes(slide, `Sur ${exactName}, l'efficacité mesurée est E(4)=${exactE[2].toFixed(2)} et E(8)=${exactE[3].toFixed(2)}. Elle diminue lorsque le nombre de fils augmente, notamment à cause du coût des tâches et de l'équilibrage des sous-arbres. Ces valeurs sont propres aux graphes et à la machine testés. ${sourceParallel}`);
   }
 
   // 15. Scaling.
   {
-    const slide = addBase(presentation, "Temps selon la taille du graphe", 15);
+    const slide = addBase(presentation, "La taille seule ne prédit pas le temps de calcul", 15);
     addText(slide, 78, 152, 530, 34, "Glouton : p=1 et OpenMP p=4", { size: 22, bold: true, color: C.teal, align: "center" });
-    addText(slide, 668, 152, 530, 34, "Backtracking : p=1 et OpenMP p=4", { size: 22, bold: true, color: C.orange, align: "center" });
+    addText(slide, 668, 152, 530, 34, "Retour arrière : p=1 et OpenMP p=4", { size: 22, bold: true, color: C.orange, align: "center" });
     const greedySeq = greedyManifest.map(x => Number(summaryRow(summary, x.name, "greedy-seq", 1).mean_seconds));
     const greedyOmp = greedyManifest.map(x => Number(summaryRow(summary, x.name, "greedy-omp", 4).mean_seconds));
     const greedyCats = greedyManifest.map(x => x.n.toLocaleString("fr-FR"));
@@ -498,19 +587,20 @@ export function buildDeck(presentation, data) {
       series: [{ name: "Séquentiel", values: greedySeq, color: C.navy }, { name: "OpenMP 4", values: greedyOmp, color: C.teal }], yFormat: "0.000" });
     lineChart(slide, { left: 654, top: 190, width: 560, height: 400, categories: exactCats,
       series: [{ name: "Séquentiel", values: exactSeq, color: C.navy }, { name: "OpenMP 4", values: exactOmp, color: C.orange }], yFormat: "0.000" });
-    addNotes(slide, `Les tailles exactes sont choisies par le pilote séquentiel de 60 secondes. Les tailles gloutonnes vont jusqu'à 12 000 sommets. L'échelle verticale est propre à chaque graphique. ${sourceParallel}`);
+    addMachineNote(slide, 620);
+    addNotes(slide, `Les tailles exactes sont choisies par le pilote séquentiel de 60 secondes. Les tailles gloutonnes vont jusqu'à 12 000 sommets. Chaque panneau a sa propre échelle verticale. Les durées dépendent de la machine. ${sourceParallel}`);
   }
 
   // 16. Gantt, two threads.
   {
-    const slide = addBase(presentation, "Ordonnancement Gantt des tâches — 2 threads", 16);
+    const slide = addBase(presentation, "Ordonnancement Gantt des tâches — 2 fils", 16);
     addGantt(slide, eventsTwo ?? events);
     addNotes(slide, `Gantt distinct des mesures de performance. La trace utilise G36, K=6 et une profondeur de tâches 2. Les barres turquoise sont les tâches feuilles journalisées ; les bandes grises signifient qu'aucune tâche feuille n'a été journalisée sur ce thread pendant cet intervalle. Ces intervalles comprennent les attentes et les périodes sans travail disponible. ${sourceParallel}`);
   }
 
   // 17. Gantt, four threads.
   {
-    const slide = addBase(presentation, "Ordonnancement Gantt des tâches — 4 threads", 17);
+    const slide = addBase(presentation, "Ordonnancement Gantt des tâches — 4 fils", 17);
     addGantt(slide, eventsFour ?? events);
     addNotes(slide, `Gantt distinct des mesures de performance. La trace utilise G36, K=6 et une profondeur de tâches 2. Les barres turquoise sont les tâches feuilles journalisées ; les bandes grises signifient qu'aucune tâche feuille n'a été journalisée sur ce thread pendant cet intervalle. Ces intervalles comprennent les attentes et les périodes sans travail disponible. ${sourceParallel}`);
   }
@@ -526,7 +616,7 @@ export function buildDeck(presentation, data) {
       ["Industrie", "Tâche", "Incompatibilité", "Machine ou période"],
     ], { left: 82, top: 172, width: 1110, height: 300 }, [220, 250, 390, 250]);
     addText(slide, 92, 526, 1080, 88,
-      "Le glouton donne vite une solution valide. Le backtracking certifie l'optimum. OpenMP exploite les voisins indépendants et les branches de recherche, avec des gains qui dépendent de la charge et des synchronisations.",
+      "Le glouton donne vite une solution valide. Le retour arrière certifie l'optimum. OpenMP exploite les voisins indépendants et les branches de recherche, avec des gains qui dépendent de la charge et des synchronisations.",
       { size: 22, color: C.ink });
     addNotes(slide, `Conclusion : présenter les compromis entre méthode heuristique et méthode exacte, puis interpréter les résultats mesurés. Exemples d'applications : télécommunications, allocation de registres dans les compilateurs et planification industrielle. ${sourceGeneral} ${sourceComplexity} ${sourceParallel}`);
   }

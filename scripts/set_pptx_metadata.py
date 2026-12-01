@@ -60,7 +60,7 @@ def set_metadata(path: Path, author: str, title: str, subject: str) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("pptx", type=Path)
-    parser.add_argument("--author", default="Zied Chouk, Chayma Hakouna, Wirak")
+    parser.add_argument("--author", default="Zied Chouk, Chayma Hakouna et Wirak Jemli")
     parser.add_argument("--title", default="Le coloriage de graphes")
     parser.add_argument("--subject", default="Étude algorithmique et parallélisation OpenMP")
     args = parser.parse_args()
