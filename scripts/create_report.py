@@ -28,7 +28,7 @@ DELIVERABLES = ROOT / "deliverables"
 DOCX = DELIVERABLES / "rapport_coloriage_graphes.docx"
 PDF = DELIVERABLES / "rapport_coloriage_graphes.pdf"
 
-LONGTABLE_SPEC = re.compile(r"\\begin\{longtable\}\[\]\{@\{\}.*?@\{\}\}", re.DOTALL)
+LONGTABLE_SPEC = re.compile(r"\\begin\{longtable\}\[\].*?(?=\\hline)", re.DOTALL)
 
 TABLE_WIDTHS = {
     1: (0.15, 0.28, 0.28, 0.29),
@@ -91,6 +91,7 @@ def pandoc_friendly_tex(source: str) -> str:
     converted, count = LONGTABLE_SPEC.subn(replace_spec, source)
     if count != 11:
         raise ValueError(f"11 tableaux longtable attendus, {count} détectés")
+    converted = re.sub(r"\\hline\s*", "", converted)
     converted, toc_count = re.subn(
         r"\\renewcommand\{\\contentsname\}\{Sommaire\}\s*\\tableofcontents",
         "\\textbf{Sommaire}\n\n[[TOC]]",
@@ -172,6 +173,7 @@ def table_rows_from_latex(source: str, table_number: int) -> list[list[str]]:
     rows: list[list[str]] = []
     for raw_row in re.split(r"\\\\", body):
         raw_row = raw_row.split(r"\end{longtable}", 1)[0].strip()
+        raw_row = re.sub(r"\\hline", "", raw_row).strip()
         if not raw_row:
             continue
         cells = re.split(r"(?<!\\)&", raw_row)
@@ -220,7 +222,7 @@ def set_table_borders(table) -> None:
         border.set(qn("w:val"), "single")
         border.set(qn("w:sz"), "4")
         border.set(qn("w:space"), "0")
-        border.set(qn("w:color"), "D9D9D9")
+        border.set(qn("w:color"), "263648")
 
 
 def set_repeat_header(row) -> None:

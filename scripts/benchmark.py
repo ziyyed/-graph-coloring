@@ -5,8 +5,11 @@ from __future__ import annotations
 
 import argparse
 import csv
+from datetime import datetime, timezone
 import json
+import math
 import os
+import platform
 import statistics
 import subprocess
 import sys
@@ -19,12 +22,18 @@ DATA = ROOT / "data" / "generated"
 RESULTS = ROOT / "results"
 THREADS = (1, 2, 4, 8)
 EXACT_CANDIDATES = (36, 30, 24, 20, 16, 12)
+TARGET_SAMPLE_SECONDS = 0.25
+BENCHMARK_REPETITIONS = 10
+MAX_BATCH = 1_000_000
 
 
 def call_solver(graph: Path, mode: str, threads: int = 1, batch: int = 1,
-                timeout: float = 60.0) -> tuple[dict, float]:
+                timeout: float = 60.0, warmup: int = 0) -> tuple[dict, float]:
     command = [str(BIN), str(graph), mode, "--threads", str(threads),
-               "--repeat", "1", "--batch", str(batch), "--json"]
+               "--repeat", "1", "--warmup", str(warmup),
+               "--batch", str(batch), "--json"]
+    if mode == "exact-omp":
+        command += ["--task-depth", "4"]
     start = time.perf_counter()
     completed = subprocess.run(command, capture_output=True, text=True, timeout=timeout)
     elapsed = time.perf_counter() - start
@@ -67,9 +76,32 @@ def calibrate_exact() -> list[dict]:
 
 
 def run_configuration(graph_info: dict, graph: Path, mode: str, threads: int,
-                      batch: int, family: str) -> list[dict]:
+                      family: str) -> list[dict]:
+    calibration_batch = 1
+    calibration_seconds = 0.0
+    for _ in range(7):
+        calibration, _ = call_solver(
+            graph, mode, threads, batch=calibration_batch,
+            timeout=900.0, warmup=1
+        )
+        if not calibration.get("solution_valid"):
+            raise RuntimeError(
+                f"Coloration invalide pendant l'étalonnage de {mode}, {graph.name}"
+            )
+        calibration_seconds = float(calibration["seconds"][0])
+        if math.isfinite(calibration_seconds) and calibration_seconds > 0:
+            break
+        calibration_batch = min(MAX_BATCH, calibration_batch * 10)
+    if not math.isfinite(calibration_seconds) or calibration_seconds <= 0:
+        raise RuntimeError(
+            f"Durée d'étalonnage nulle après {calibration_batch} répétitions pour "
+            f"{mode}, {graph.name}, p={threads}"
+        )
+    batch = max(1, min(MAX_BATCH, math.ceil(TARGET_SAMPLE_SECONDS / calibration_seconds)))
+
     command = [str(BIN), str(graph), mode, "--threads", str(threads),
-               "--repeat", "5", "--warmup", "1", "--batch", str(batch), "--json"]
+               "--repeat", str(BENCHMARK_REPETITIONS), "--warmup", "1",
+               "--batch", str(batch), "--json"]
     if mode == "exact-omp":
         command += ["--task-depth", "4"]
     completed = subprocess.run(command, capture_output=True, text=True, timeout=900)
@@ -78,6 +110,13 @@ def run_configuration(graph_info: dict, graph: Path, mode: str, threads: int,
     result = json.loads(completed.stdout)
     if not result["solution_valid"]:
         raise RuntimeError(f"Coloration invalide pour {mode}, {graph.name}")
+    if family == "exact" and result["chromatic_number"] != graph_info["chromatic_number"]:
+        raise RuntimeError(
+            f"Nombre chromatique inattendu pour {mode}, {graph.name}: "
+            f"{result['chromatic_number']} != {graph_info['chromatic_number']}"
+        )
+    if len(result["seconds"]) != BENCHMARK_REPETITIONS or int(result["batch"]) != batch:
+        raise RuntimeError(f"Réponse de mesure incomplète pour {mode}, {graph.name}")
     measurements = []
     for repetition, seconds in enumerate(result["seconds"], start=1):
         measurements.append({
@@ -95,7 +134,9 @@ def run_configuration(graph_info: dict, graph: Path, mode: str, threads: int,
             "batch": batch,
         })
     print(f"{family} {graph_info['name']} {mode} p={threads}: "
-          f"moyenne {statistics.mean(float(row['seconds']) for row in measurements):.6f} s")
+          f"batch={batch}, moyenne "
+          f"{statistics.mean(float(row['seconds']) for row in measurements):.6f} s",
+          flush=True)
     return measurements
 
 
@@ -142,6 +183,31 @@ def write_csv(path: Path, rows: list[dict]) -> None:
         writer.writerows(rows)
 
 
+def write_environment(path: Path) -> None:
+    compiler = subprocess.run(
+        ["gcc", "--version"], capture_output=True, text=True, check=False
+    )
+    compiler_version = compiler.stdout.splitlines()[0] if compiler.stdout else "unknown"
+    details = {
+        "timestamp_utc": datetime.now(timezone.utc).isoformat(),
+        "platform": platform.platform(),
+        "processor": platform.processor() or platform.machine(),
+        "logical_cpu_count": os.cpu_count(),
+        "python_version": platform.python_version(),
+        "compiler": compiler_version,
+        "compile_flags": "-std=c11 -O2 -Wall -Wextra -Wpedantic -fopenmp",
+        "openmp_environment": {
+            "OMP_DYNAMIC": os.environ.get("OMP_DYNAMIC"),
+            "OMP_PROC_BIND": os.environ.get("OMP_PROC_BIND"),
+        },
+        "target_sample_seconds": TARGET_SAMPLE_SECONDS,
+        "warmup_repetitions": 1,
+        "measured_repetitions": BENCHMARK_REPETITIONS,
+        "maximum_batch": MAX_BATCH,
+    }
+    path.write_text(json.dumps(details, indent=2), encoding="utf-8")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--skip-calibration", action="store_true")
@@ -169,8 +235,7 @@ def main() -> None:
         for mode in ("exact-seq", "exact-omp"):
             thread_values = (1,) if mode == "exact-seq" else THREADS
             for threads in thread_values:
-                batch = 10 if info["n"] <= 24 else 1
-                raw_rows.extend(run_configuration(info, graph, mode, threads, batch, "exact"))
+                raw_rows.extend(run_configuration(info, graph, mode, threads, "exact"))
 
     manifest = json.loads((DATA / "manifest.json").read_text(encoding="utf-8"))
     for info in manifest["greedy_graphs"]:
@@ -178,10 +243,11 @@ def main() -> None:
         for mode in ("greedy-seq", "greedy-omp"):
             thread_values = (1,) if mode == "greedy-seq" else THREADS
             for threads in thread_values:
-                raw_rows.extend(run_configuration(info, graph, mode, threads, 1, "greedy"))
+                raw_rows.extend(run_configuration(info, graph, mode, threads, "greedy"))
 
     write_csv(RESULTS / "raw_measurements.csv", raw_rows)
     write_csv(RESULTS / "performance_summary.csv", summarize(raw_rows))
+    write_environment(RESULTS / "benchmark_environment.json")
     print(f"Écrit {len(raw_rows)} mesures dans results/raw_measurements.csv")
 
 

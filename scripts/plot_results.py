@@ -43,7 +43,10 @@ def thread_points(rows: list[dict], family: str, graph: str, field: str) -> list
 
 
 def plot_thread_curves(rows: list[dict], family: str, field: str, ylabel: str, filename: str) -> None:
-    graph_names = sorted({row["graph"] for row in rows if row["family"] == family})
+    graph_names = sorted(
+        {row["graph"] for row in rows if row["family"] == family},
+        key=lambda graph: int(graph[1:]),
+    )
     fig, ax = plt.subplots(figsize=(8.5, 4.9), constrained_layout=True)
     for graph_index, graph in enumerate(graph_names):
         points = thread_points(rows, family, graph, field)
@@ -63,7 +66,6 @@ def plot_thread_curves(rows: list[dict], family: str, field: str, ylabel: str, f
     ax.grid(axis="y", color="#DDE3E8", linewidth=0.8)
     ax.spines[["top", "right"]].set_visible(False)
     ax.legend(frameon=False, ncol=3, fontsize=8, loc="upper center", bbox_to_anchor=(0.5, -0.2))
-    fig.subplots_adjust(bottom=0.24)
     fig.savefig(FIGURES / filename, dpi=180)
     plt.close(fig)
 
@@ -138,7 +140,6 @@ def plot_gantt(path: Path, output: Path) -> None:
         Patch(facecolor="#007F86", label="Tâche feuille exécutée"),
         Patch(facecolor="#E7ECEF", label="Aucune tâche feuille journalisée"),
     ], loc="upper center", bbox_to_anchor=(0.5, -0.19), ncol=2, frameon=False, fontsize=8)
-    fig.subplots_adjust(bottom=0.24)
     fig.savefig(output, dpi=180)
     plt.close(fig)
 
@@ -196,8 +197,8 @@ def main() -> None:
     rows = load_summary()
     for family in ("greedy", "exact"):
         plot_thread_curves(rows, family, "mean_seconds", "Temps d'exécution moyen (secondes)", f"temps_threads_{family}.png")
-        plot_thread_curves(rows, family, "speedup_vs_sequential", "Accélération S(p) = T_s / T_p", f"speedup_{family}.png")
-        plot_thread_curves(rows, family, "efficiency", "Efficacité E(p) = S(p) / p", f"efficacite_{family}.png")
+        plot_thread_curves(rows, family, "speedup_vs_sequential", r"Accélération $S(p)=T_s/T_p$", f"speedup_{family}.png")
+        plot_thread_curves(rows, family, "efficiency", r"Efficacité $E(p)=S(p)/p$", f"efficacite_{family}.png")
         plot_size_curve(rows, family)
     plot_backtracking_tree()
     if args.gantt_two.exists():

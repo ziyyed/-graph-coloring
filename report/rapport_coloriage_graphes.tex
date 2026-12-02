@@ -37,6 +37,7 @@
   \KOMAoptions{parskip=half}}
 \makeatother
 \usepackage{longtable,booktabs,array}
+\usepackage{colortbl}
 \usepackage{caption}
 \captionsetup[table]{skip=6pt}
 \captionsetup[figure]{skip=5pt,font=small,labelfont=bf,justification=centering}
@@ -138,6 +139,8 @@
 \displaywidowpenalty=10000
 \renewcommand{\arraystretch}{1.12}
 \setlength{\tabcolsep}{4pt}
+\setlength{\arrayrulewidth}{0.5pt}
+\arrayrulecolor{reportink}
 \setlength{\LTpre}{6pt}
 \setlength{\LTpost}{6pt}
 \RecustomVerbatimEnvironment{verbatim}{Verbatim}{fontsize=\small,frame=single,framesep=4pt,framerule=0.3pt}
@@ -191,9 +194,10 @@ algorithme glouton, qui construit rapidement une solution valide, et le
 retour arrière (backtracking), qui teste les nombres de couleurs dans
 l\textquotesingle ordre croissant afin de trouver le minimum. Les quatre
 versions C comparées sont séquentielles ou parallèles avec OpenMP. Les
-mesures montrent que la répartition des voisins suffit rarement à
-compenser les synchronisations du glouton, tandis que les tâches du
-retour arrière réduisent le temps sur plusieurs instances exactes.
+mesures montrent qu'OpenMP réduit le temps du retour arrière exact
+jusqu'à un facteur 4,89 sur G30 avec huit threads (et 5,30 sur G20 avec
+quatre threads). En revanche, le glouton OpenMP est plus lent que sa
+version séquentielle sur toutes les tailles testées.
 
 \renewcommand{\contentsname}{Sommaire}
 \tableofcontents
@@ -272,12 +276,12 @@ arête impose une troisième couleur à \(v_5\).
 (1,2,1,2,3)}
 
 {\def\LTcaptype{none} % do not increment counter
-\begin{longtable}[]{@{}
-  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.2500}}
-  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.2500}}
-  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.2500}}
-  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.2500}}@{}}
-\toprule\noalign{}
+\begin{longtable}[]{|@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep - 5\arrayrulewidth - 4pt) * \real{0.2500}}|
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep - 5\arrayrulewidth - 4pt) * \real{0.2500}}|
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep - 5\arrayrulewidth - 4pt) * \real{0.2500}}|
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep - 5\arrayrulewidth - 4pt) * \real{0.2500}}|@{}}
+\hline
 \begin{minipage}[b]{\linewidth}\raggedright
 \textbf{Arête}
 \end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
@@ -287,14 +291,18 @@ arête impose une troisième couleur à \(v_5\).
 \end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
 \textbf{Vérification}
 \end{minipage} \\
-\midrule\noalign{}
+\hline
 \endhead
-\bottomrule\noalign{}
+\hline
 \endlastfoot
 (v₁,v₂) & 1 & 2 & Valide \\
+\hline
 (v₂,v₃) & 2 & 1 & Valide \\
+\hline
 (v₃,v₄) & 1 & 2 & Valide \\
+\hline
 (v₄,v₅) & 2 & 3 & Valide \\
+\hline
 (v₅,v₁) & 3 & 1 & Valide \\
 \end{longtable}
 }
@@ -318,11 +326,11 @@ donc pas se dérouler au même créneau. Une couleur représente un créneau.
 \textbf{Tableau 2 : Exemple de six examens et des créneaux proposés}
 
 {\def\LTcaptype{none} % do not increment counter
-\begin{longtable}[]{@{}
-  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.3333}}
-  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.3333}}
-  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.3333}}@{}}
-\toprule\noalign{}
+\begin{longtable}[]{|@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep - 4\arrayrulewidth - 4pt) * \real{0.3333}}|
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep - 4\arrayrulewidth - 4pt) * \real{0.3333}}|
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep - 4\arrayrulewidth - 4pt) * \real{0.3333}}|@{}}
+\hline
 \begin{minipage}[b]{\linewidth}\raggedright
 \textbf{Sommet}
 \end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
@@ -330,15 +338,20 @@ donc pas se dérouler au même créneau. Une couleur représente un créneau.
 \end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
 \textbf{Créneau}
 \end{minipage} \\
-\midrule\noalign{}
+\hline
 \endhead
-\bottomrule\noalign{}
+\hline
 \endlastfoot
 v₁ & Algorithmique & 1 \\
+\hline
 v₂ & Bases de données & 2 \\
+\hline
 v₃ & Systèmes d\textquotesingle exploitation & 3 \\
+\hline
 v₄ & Mathématiques & 1 \\
+\hline
 v₅ & Réseaux & 1 \\
+\hline
 v₆ & Intelligence artificielle & 2 \\
 \end{longtable}
 }
@@ -427,12 +440,12 @@ le même contrôle.
 l\textquotesingle ordre v₁, v₂, v₃, v₄, v₅}
 
 {\def\LTcaptype{none} % do not increment counter
-\begin{longtable}[]{@{}
-  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.2500}}
-  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.2500}}
-  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.2500}}
-  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.2500}}@{}}
-\toprule\noalign{}
+\begin{longtable}[]{|@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep - 5\arrayrulewidth - 4pt) * \real{0.2500}}|
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep - 5\arrayrulewidth - 4pt) * \real{0.2500}}|
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep - 5\arrayrulewidth - 4pt) * \real{0.2500}}|
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep - 5\arrayrulewidth - 4pt) * \real{0.2500}}|@{}}
+\hline
 \begin{minipage}[b]{\linewidth}\raggedright
 \textbf{Sommet traité}
 \end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
@@ -442,14 +455,18 @@ l\textquotesingle ordre v₁, v₂, v₃, v₄, v₅}
 \end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
 \textbf{Couleur choisie}
 \end{minipage} \\
-\midrule\noalign{}
+\hline
 \endhead
-\bottomrule\noalign{}
+\hline
 \endlastfoot
 v₁ & aucun & aucune & 1 \\
+\hline
 v₂ & v₁ (1) & \{1\} & 2 \\
+\hline
 v₃ & v₂ (2) & \{2\} & 1 \\
+\hline
 v₄ & v₃ (1) & \{1\} & 2 \\
+\hline
 v₅ & v₁ (1), v₄ (2) & \{1, 2\} & 3 \\
 \end{longtable}
 }
@@ -517,22 +534,23 @@ et leurs impasses; la trace qui suit détaille les retours successifs.
 \textbf{Tableau 4 : Trace du retour arrière sur le cycle C₅}
 
 {\def\LTcaptype{none} % do not increment counter
-\begin{longtable}[]{@{}
-  >{\raggedright\arraybackslash}p{(\linewidth - 2\tabcolsep) * \real{0.2800}}
-  >{\raggedright\arraybackslash}p{(\linewidth - 2\tabcolsep) * \real{0.7200}}@{}}
-\toprule\noalign{}
+\begin{longtable}[]{|@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 2\tabcolsep - 3\arrayrulewidth - 4pt) * \real{0.2800}}|
+  >{\raggedright\arraybackslash}p{(\linewidth - 2\tabcolsep - 3\arrayrulewidth - 4pt) * \real{0.7200}}|@{}}
+\hline
 \begin{minipage}[b]{\linewidth}\raggedright
 \textbf{Test et état de la recherche}
 \end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
 \textbf{Contrôle, retour et résultat}
 \end{minipage} \\
-\midrule\noalign{}
+\hline
 \endhead
-\bottomrule\noalign{}
+\hline
 \endlastfoot
 K=1 --- v₁=1 & À v₂, la seule couleur disponible, 1, est interdite par
 v₁. L\textquotesingle appel sur v₂ renvoie faux; v₁ est effacé et le
 test échoue. \\
+\hline
 \begin{minipage}[t]{\linewidth}\raggedright
 K=2 --- branche v₁=1\\
 (1, 2, 1, 2, 0)\strut
@@ -540,6 +558,7 @@ K=2 --- branche v₁=1\\
 v₄ est effacé; son autre choix, 1, est interdit par v₃. La recherche
 remonte ensuite : v₃ ne peut prendre 2 à cause de v₂, puis v₂ épuise ses
 choix. La branche revient donc à v₁. \\
+\hline
 \begin{minipage}[t]{\linewidth}\raggedright
 K=2 --- branche v₁=2\\
 (2, 1, 2, 1, 0)\strut
@@ -547,6 +566,7 @@ K=2 --- branche v₁=2\\
 prendre ni 2 ni 1. Les choix alternatifs aux sommets précédents entrent
 eux aussi en conflit; toutes les branches sont épuisées et K=2 est
 impossible. \\
+\hline
 \begin{minipage}[t]{\linewidth}\raggedright
 K=3\\
 (1, 2, 1, 2, 0)\strut
@@ -646,23 +666,26 @@ Chaque branche OpenMP possède une copie de \(n\) couleurs. Les tableaux de dép
 \textbf{Tableau 5 : Comparaison temporelle et spatiale des quatre algorithmes}
 
 {\def\LTcaptype{none} % do not increment counter
-\begin{longtable}[]{@{}
-  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.1800}}
-  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.3900}}
-  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.1800}}
-  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.2500}}@{}}
-\toprule\noalign{}
+\begin{longtable}[]{|@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep - 5\arrayrulewidth - 4pt) * \real{0.1800}}|
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep - 5\arrayrulewidth - 4pt) * \real{0.3900}}|
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep - 5\arrayrulewidth - 4pt) * \real{0.1800}}|
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep - 5\arrayrulewidth - 4pt) * \real{0.2500}}|@{}}
+\hline
 \begin{minipage}[b]{\linewidth}\raggedright\textbf{Algorithme}\end{minipage} &
 \begin{minipage}[b]{\linewidth}\raggedright\textbf{Temps}\end{minipage} &
 \begin{minipage}[b]{\linewidth}\raggedright\textbf{Espace auxiliaire}\end{minipage} &
 \begin{minipage}[b]{\linewidth}\raggedright\textbf{Point à retenir}\end{minipage} \\
-\midrule\noalign{}
+\hline
 \endhead
-\bottomrule\noalign{}
+\hline
 \endlastfoot
 Glouton séquentiel & \(\Theta(n^2)\) dans les trois cas & \(\Theta(n)\) & Balaye toute ligne de la matrice. \\
+\hline
 Glouton OpenMP & Travail \(\Theta(n^2)\); temps \(\Theta(n^2+n^2/P)+O(nH(P)+mA(P))\) & \(\Theta(n+P)\) & Réinitialise séquentiellement les marques à chaque sommet. \\
+\hline
 Exact séquentiel, \(K\) fixé & Meilleur \(\Theta(n)\) si échec immédiat; faisable \(\Theta(n^2)\); moyen \(\Theta(n+\mathbb{E}[C])\); pire \(O(nK^n)\) & \(\Theta(n)\) & \(C\) compte les cases inspectées. \\
+\hline
 Exact OpenMP, \(K\) fixé & Travail pire \(O(nK^n+Qn)\); temps selon \(P\), \(S\) et l'équilibrage & \(O(Qn+Pn+Q)\) & \(Q\le8192\); matrice commune en lecture. \\
 \end{longtable}
 }
@@ -745,24 +768,55 @@ stratégie réduit peu le temps lorsque le coût des barrières et des
 \subsubsection{9.1.3 Implémentation
 OpenMP}\label{impluxe9mentation-openmp}
 
-/* Graphe, couleurs et marques sont partagés pendant un sommet. */\\
-\#pragma omp parallel num\_threads(threads) shared(colors, forbidden,
-used, graph, n)\\
-pour v dans l\textquotesingle ordre séquentiel :\\
-\#pragma omp single // un thread efface les marques\\
-forbidden{[}1..n{]} ← faux\\
-\#pragma omp for schedule(static) // répartit les voisins de v\\
-pour u=0..n−1 : si A{[}v,u{]} et colors{[}u{]}\textgreater0 :\\
-\#pragma omp atomic write // protège la marque partagée\\
-forbidden{[}colors{[}u{]}{]} ← vrai\\
-\#pragma omp single // choisit la couleur après la barrière du for\\
-colors{[}v{]} ← première couleur libre
+L\textquotesingle extrait ci-dessous suit la fonction
+\texttt{glouton\_openmp} de \texttt{src/coloring.c}. Tous les threads
+parcourent les sommets dans le même ordre. Pour chaque sommet,
+\texttt{single} remet les marques à zéro, \texttt{omp for} répartit
+l\textquotesingle examen des voisins et un second \texttt{single} choisit
+la couleur.
 
-Le single d\textquotesingle initialisation évite plusieurs effacements
-concurrents. La barrière implicite après omp for attend toutes les
-marques avant le choix; la barrière de single empêche le sommet suivant
-de commencer trop tôt. Le programme commente chaque directive et ses
-clauses shared ou firstprivate.
+\begin{verbatim}
+#pragma omp parallel num_threads(nombre_fils) \
+    shared(couleurs, couleurs_interdites, nb_couleurs_utilisees, graphe, nb_sommets)
+{
+    for (size_t sommet = 0; sommet < nb_sommets; ++sommet) {
+#pragma omp single
+        {
+            memset(couleurs_interdites, 0,
+                   (nb_sommets + 1) * sizeof(*couleurs_interdites));
+        }
+
+#pragma omp for schedule(static)
+        for (long long voisin = 0; voisin < (long long)nb_sommets; ++voisin) {
+            if (graphe->matrice_adjacence[sommet * nb_sommets + (size_t)voisin]
+                    && couleurs[voisin] > 0) {
+#pragma omp atomic write
+                couleurs_interdites[couleurs[voisin]] = 1;
+            }
+        }
+
+#pragma omp single
+        {
+            int couleur = 1;
+            while ((size_t)couleur <= nb_sommets
+                    && couleurs_interdites[couleur]) {
+                ++couleur;
+            }
+            couleurs[sommet] = couleur;
+            if (couleur > nb_couleurs_utilisees) {
+                nb_couleurs_utilisees = couleur;
+            }
+        }
+    }
+}
+\end{verbatim}
+
+Les variables de boucle sont privées à chaque thread; les barrières
+implicites des deux \texttt{single} et de \texttt{omp for} les gardent
+alignés sur le même sommet. L\textquotesingle écriture atomique permet
+à plusieurs voisins d\textquotesingle interdire simultanément la même
+couleur. Ce découpage préserve l\textquotesingle ordre séquentiel des
+sommets, mais ajoute trois synchronisations par sommet.
 
 \subsubsection{9.1.4 Vérification de la
 correction}\label{vuxe9rification-de-la-correction}
@@ -928,27 +982,36 @@ int id_tache = -1;
 \textbf{Tableau 6 : Correspondance entre les exigences OpenMP et l'implémentation}
 
 {\def\LTcaptype{none} % do not increment counter
-\begin{longtable}[]{@{}
-  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.2700}}
-  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.2200}}
-  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.5100}}@{}}
-\toprule\noalign{}
+\begin{longtable}[]{|@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep - 4\arrayrulewidth - 4pt) * \real{0.2700}}|
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep - 4\arrayrulewidth - 4pt) * \real{0.2200}}|
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep - 4\arrayrulewidth - 4pt) * \real{0.5100}}|@{}}
+\hline
 \begin{minipage}[b]{\linewidth}\raggedright\textbf{Exigence}\end{minipage} &
 \begin{minipage}[b]{\linewidth}\raggedright\textbf{Mécanisme}\end{minipage} &
 \begin{minipage}[b]{\linewidth}\raggedright\textbf{Réalisation vérifiée}\end{minipage} \\
-\midrule\noalign{}
+\hline
 \endhead
-\bottomrule\noalign{}
+\hline
 \endlastfoot
 Région parallèle & \texttt{parallel} & Crée l'équipe de threads de la recherche. \\
+\hline
 Racine unique & \texttt{single} & Un seul thread démarre le parcours récursif. \\
+\hline
 Branches & \texttt{task} & Chaque couleur admissible peut créer une tâche indépendante. \\
+\hline
 État privé & Copie et \texttt{firstprivate} & Chaque branche reçoit son propre tableau de couleurs. \\
+\hline
 Récursion locale & Retour arrière & Profondeur ou budget atteint : la branche continue sur le thread courant. \\
+\hline
 Limitation & Profondeur, \(Q\le8192\) & La profondeur est bornée de 1 à 4 et le compteur plafonne les tâches. \\
+\hline
 Publication & \texttt{critical}, \texttt{atomic} & Le résultat est copié une fois; le drapeau est publié après la copie. \\
+\hline
 Attente & \texttt{taskwait} & Les parents attendent leurs tâches enfants avant de terminer. \\
+\hline
 Correction & Contrôle des arêtes & Une solution complète est vérifiée et respecte chaque arête. \\
+\hline
 Code commenté & Clauses OpenMP & Le code justifie les données partagées et les mécanismes utilisés. \\
 \end{longtable}
 }
@@ -964,23 +1027,38 @@ performances}\label{uxe9tude-expuxe9rimentale-et-analyse-des-performances}
 d\textquotesingle exécution}\label{mesure-des-temps-dexuxe9cution}
 
 Les graphes exacts sont des préfixes déterministes d\textquotesingle une
-même instance aléatoire, de densité cible 0,45. G1 à G4 désignent
-respectivement G20, G24, G30 et G36. Les graphes gloutons couvrent n=1
-000 à 12 000, avec une densité cible de 0,10. Chaque configuration
-comprend un échauffement et cinq répétitions; les mesures de chaque
-résolution sont conservées dans results/raw\_measurements.csv.
+même instance aléatoire, de densité cible 0,45 et de graine 20261108.
+G1 à G4 désignent respectivement G20, G24, G30 et G36. Les graphes
+gloutons couvrent n=1 000 à 12 000, avec une densité cible de 0,10 et la
+graine 20261109. Les fichiers d\textquotesingle entrée sont conservés
+pour rendre les mesures reproductibles.
 
-Chaque cellule des tableaux 7 et 8 indique la moyenne ± l\textquotesingle écart-type.
-L\textquotesingle unité correspond à celle inscrite dans la première colonne.
+Chaque configuration comprend un échauffement puis dix mesures. Sa
+taille de lot est calibrée indépendamment pour viser environ 0,25 s de
+calcul par mesure; lorsque la résolution prend déjà plus longtemps, le
+lot reste égal à un. Chaque valeur chronométrée est la moyenne par
+résolution d\textquotesingle un lot, et les tableaux 7 et 8 donnent la
+moyenne ± l\textquotesingle écart-type de ces dix valeurs. Le fichier
+brut \texttt{results/raw\_measurements.csv} conserve les répétitions et
+la taille de lot. Les essais ont été exécutés sous Windows 10 sur
+8 processeurs logiques, avec GCC 10.3.0, Python 3.9.6 et OpenMP
+(\texttt{OMP\_DYNAMIC=FALSE}, \texttt{OMP\_PROC\_BIND=close}); les
+options de compilation figurent dans
+\texttt{results/benchmark\_environment.json}.
+
+Les durées des tableaux 7 et 8 sont toutes exprimées en millisecondes.
+L'écart-type de G36 avec huit threads est notable (0,870 s); cette
+variabilité invite à interpréter prudemment les comparaisons de cette
+configuration.
 
 \textbf{Tableau 7 : Temps moyens ± écart-type du retour arrière}
 
 {\def\LTcaptype{none} % do not increment counter
-\begin{longtable}[]{@{}
-  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.2000}}
-  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.2400}}
-  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.5600}}@{}}
-\toprule\noalign{}
+\begin{longtable}[]{|@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep - 4\arrayrulewidth - 4pt) * \real{0.2000}}|
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep - 4\arrayrulewidth - 4pt) * \real{0.2400}}|
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep - 4\arrayrulewidth - 4pt) * \real{0.5600}}|@{}}
+\hline
 \begin{minipage}[b]{\linewidth}\raggedright
 \textbf{Graphe (unité)}
 \end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
@@ -988,41 +1066,61 @@ L\textquotesingle unité correspond à celle inscrite dans la première colonne.
 \end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
 \textbf{Moyenne ± écart-type}
 \end{minipage} \\
-\midrule\noalign{}
+\hline
 \endhead
-\bottomrule\noalign{}
+\hline
 \endlastfoot
-G20 (ms) & Séquentiel & 6,760 ± 0,288 \\
-G20 (ms) & OpenMP (1 thread) & 7,000 ± 0,784 \\
-G20 (ms) & OpenMP (2 threads) & 1,980 ± 0,683 \\
-G20 (ms) & OpenMP (4 threads) & 1,660 ± 0,055 \\
-G20 (ms) & OpenMP (8 threads) & 2,300 ± 0,962 \\
-G24 (ms) & Séquentiel & 73,900 ± 1,183 \\
-G24 (ms) & OpenMP (1 thread) & 78,920 ± 7,338 \\
-G24 (ms) & OpenMP (2 threads) & 57,340 ± 4,644 \\
-G24 (ms) & OpenMP (4 threads) & 35,340 ± 1,433 \\
-G24 (ms) & OpenMP (8 threads) & 26,060 ± 0,371 \\
-G30 (s) & Séquentiel & 10,187 ± 0,698 \\
-G30 (s) & OpenMP (1 thread) & 7,866 ± 0,024 \\
-G30 (s) & OpenMP (2 threads) & 4,529 ± 0,171 \\
-G30 (s) & OpenMP (4 threads) & 2,953 ± 0,173 \\
-G30 (s) & OpenMP (8 threads) & 1,789 ± 0,032 \\
-G36 (s) & Séquentiel & 8,870 ± 0,058 \\
-G36 (s) & OpenMP (1 thread) & 11,841 ± 0,072 \\
-G36 (s) & OpenMP (2 threads) & 7,004 ± 0,308 \\
-G36 (s) & OpenMP (4 threads) & 4,790 ± 0,197 \\
-G36 (s) & OpenMP (8 threads) & 3,385 ± 0,733 \\
+G20 (ms) & Séquentiel & 7,618 ± 0,388 \\
+\hline
+G20 (ms) & OpenMP (1 thread) & 7,773 ± 0,667 \\
+\hline
+G20 (ms) & OpenMP (2 threads) & 1,478 ± 0,046 \\
+\hline
+G20 (ms) & OpenMP (4 threads) & 1,438 ± 0,041 \\
+\hline
+G20 (ms) & OpenMP (8 threads) & 1,592 ± 0,037 \\
+\hline
+G24 (ms) & Séquentiel & 82,067 ± 4,690 \\
+\hline
+G24 (ms) & OpenMP (1 thread) & 73,333 ± 3,381 \\
+\hline
+G24 (ms) & OpenMP (2 threads) & 47,680 ± 3,054 \\
+\hline
+G24 (ms) & OpenMP (4 threads) & 25,912 ± 0,764 \\
+\hline
+G24 (ms) & OpenMP (8 threads) & 17,573 ± 0,233 \\
+\hline
+G30 (ms) & Séquentiel & 10086,500 ± 261,861 \\
+\hline
+G30 (ms) & OpenMP (1 thread) & 9050,900 ± 212,606 \\
+\hline
+G30 (ms) & OpenMP (2 threads) & 5094,100 ± 83,516 \\
+\hline
+G30 (ms) & OpenMP (4 threads) & 3153,700 ± 95,261 \\
+\hline
+G30 (ms) & OpenMP (8 threads) & 2061,500 ± 65,315 \\
+\hline
+G36 (ms) & Séquentiel & 10421,000 ± 172,279 \\
+\hline
+G36 (ms) & OpenMP (1 thread) & 13706,600 ± 204,440 \\
+\hline
+G36 (ms) & OpenMP (2 threads) & 6436,700 ± 146,863 \\
+\hline
+G36 (ms) & OpenMP (4 threads) & 4353,900 ± 79,042 \\
+\hline
+G36 (ms) & OpenMP (8 threads) & 3211,500 ± 870,337 \\
 \end{longtable}
 }
 
+\newpage
 \textbf{Tableau 8 : Temps moyens ± écart-type du glouton}
 
 {\def\LTcaptype{none} % do not increment counter
-\begin{longtable}[]{@{}
-  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.2000}}
-  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.2400}}
-  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.5600}}@{}}
-\toprule\noalign{}
+\begin{longtable}[]{|@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep - 4\arrayrulewidth - 4pt) * \real{0.2000}}|
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep - 4\arrayrulewidth - 4pt) * \real{0.2400}}|
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep - 4\arrayrulewidth - 4pt) * \real{0.5600}}|@{}}
+\hline
 \begin{minipage}[b]{\linewidth}\raggedright
 \textbf{Graphe (unité)}
 \end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
@@ -1030,35 +1128,59 @@ G36 (s) & OpenMP (8 threads) & 3,385 ± 0,733 \\
 \end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
 \textbf{Moyenne ± écart-type}
 \end{minipage} \\
-\midrule\noalign{}
+\hline
 \endhead
-\bottomrule\noalign{}
+\hline
 \endlastfoot
-G1000 (ms) & Séquentiel & 1,200 ± 0,447 \\
-G1000 (ms) & OpenMP (1 thread) & 0,600 ± 0,894 \\
-G1000 (ms) & OpenMP (2 threads) & 59,200 ± 5,404 \\
-G1000 (ms) & OpenMP (4 threads) & 101,800 ± 3,271 \\
-G1000 (ms) & OpenMP (8 threads) & 200,000 ± 0,0001 \\
-G2000 (ms) & Séquentiel & 3,400 ± 7,603 \\
-G2000 (ms) & OpenMP (1 thread) & 3,400 ± 7,603 \\
-G2000 (ms) & OpenMP (2 threads) & 120,200 ± 6,221 \\
-G2000 (ms) & OpenMP (4 threads) & 209,000 ± 4,243 \\
-G2000 (ms) & OpenMP (8 threads) & 402,000 ± 7,874 \\
-G4000 (ms) & Séquentiel & 19,800 ± 12,814 \\
-G4000 (ms) & OpenMP (1 thread) & 20,800 ± 7,463 \\
-G4000 (ms) & OpenMP (2 threads) & 240,200 ± 9,859 \\
-G4000 (ms) & OpenMP (4 threads) & 428,400 ± 7,057 \\
-G4000 (ms) & OpenMP (8 threads) & 806,000 ± 12,748 \\
-G8000 (s) & Séquentiel & 0,070 ± 0,009 \\
-G8000 (s) & OpenMP (1 thread) & 0,082 ± 0,006 \\
-G8000 (s) & OpenMP (2 threads) & 0,466 ± 0,002 \\
-G8000 (s) & OpenMP (4 threads) & 0,814 ± 0,007 \\
-G8000 (s) & OpenMP (8 threads) & 1,627 ± 0,025 \\
-G12000 (s) & Séquentiel & 0,159 ± 0,008 \\
-G12000 (s) & OpenMP (1 thread) & 0,184 ± 0,010 \\
-G12000 (s) & OpenMP (2 threads) & 0,740 ± 0,008 \\
-G12000 (s) & OpenMP (4 threads) & 1,207 ± 0,024 \\
-G12000 (s) & OpenMP (8 threads) & 2,410 ± 0,011 \\
+G1000 (ms) & Séquentiel & 1,129 ± 0,067 \\
+\hline
+G1000 (ms) & OpenMP (1 thread) & 1,458 ± 0,047 \\
+\hline
+G1000 (ms) & OpenMP (2 threads) & 43,367 ± 1,175 \\
+\hline
+G1000 (ms) & OpenMP (4 threads) & 82,675 ± 1,448 \\
+\hline
+G1000 (ms) & OpenMP (8 threads) & 165,750 ± 2,452 \\
+\hline
+G2000 (ms) & Séquentiel & 4,378 ± 0,115 \\
+\hline
+G2000 (ms) & OpenMP (1 thread) & 5,294 ± 0,151 \\
+\hline
+G2000 (ms) & OpenMP (2 threads) & 86,700 ± 2,617 \\
+\hline
+G2000 (ms) & OpenMP (4 threads) & 166,650 ± 0,747 \\
+\hline
+G2000 (ms) & OpenMP (8 threads) & 334,400 ± 10,058 \\
+\hline
+G4000 (ms) & Séquentiel & 18,011 ± 0,533 \\
+\hline
+G4000 (ms) & OpenMP (1 thread) & 20,911 ± 0,483 \\
+\hline
+G4000 (ms) & OpenMP (2 threads) & 169,600 ± 3,893 \\
+\hline
+G4000 (ms) & OpenMP (4 threads) & 332,600 ± 2,989 \\
+\hline
+G4000 (ms) & OpenMP (8 threads) & 657,300 ± 5,078 \\
+\hline
+G8000 (ms) & Séquentiel & 69,375 ± 1,955 \\
+\hline
+G8000 (ms) & OpenMP (1 thread) & 82,250 ± 1,275 \\
+\hline
+G8000 (ms) & OpenMP (2 threads) & 344,000 ± 7,542 \\
+\hline
+G8000 (ms) & OpenMP (4 threads) & 660,900 ± 7,937 \\
+\hline
+G8000 (ms) & OpenMP (8 threads) & 1466,700 ± 183,322 \\
+\hline
+G12000 (ms) & Séquentiel & 186,000 ± 8,093 \\
+\hline
+G12000 (ms) & OpenMP (1 thread) & 212,250 ± 8,861 \\
+\hline
+G12000 (ms) & OpenMP (2 threads) & 771,400 ± 11,530 \\
+\hline
+G12000 (ms) & OpenMP (4 threads) & 1307,700 ± 13,590 \\
+\hline
+G12000 (ms) & OpenMP (8 threads) & 2562,000 ± 11,907 \\
 \end{longtable}
 }
 
@@ -1076,12 +1198,12 @@ temps séquentiel et Tₚ le temps OpenMP avec p threads.
 \textbf{Tableau 9 : Accélération et efficacité du retour arrière exact}
 
 {\def\LTcaptype{none} % do not increment counter
-\begin{longtable}[]{@{}
-  >{\raggedright\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.2400}}
-  >{\raggedright\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.2000}}
-  >{\centering\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.2800}}
-  >{\centering\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.2800}}@{}}
-\toprule\noalign{}
+\begin{longtable}[]{|@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 8\tabcolsep - 5\arrayrulewidth - 4pt) * \real{0.2400}}|
+  >{\raggedright\arraybackslash}p{(\linewidth - 8\tabcolsep - 5\arrayrulewidth - 4pt) * \real{0.2000}}|
+  >{\centering\arraybackslash}p{(\linewidth - 8\tabcolsep - 5\arrayrulewidth - 4pt) * \real{0.2800}}|
+  >{\centering\arraybackslash}p{(\linewidth - 8\tabcolsep - 5\arrayrulewidth - 4pt) * \real{0.2800}}|@{}}
+\hline
 \begin{minipage}[b]{\linewidth}\raggedright
 \textbf{Graphe}
 \end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
@@ -1091,34 +1213,45 @@ temps séquentiel et Tₚ le temps OpenMP avec p threads.
 \end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
 \textbf{E(p)}
 \end{minipage} \\
-\midrule\noalign{}
+\hline
 \endhead
-\bottomrule\noalign{}
+\hline
 \endlastfoot
-G20 & 2 & 3,414 & 1,707 \\
-G20 & 4 & 4,072 & 1,018 \\
-G20 & 8 & 2,939 & 0,367 \\
-G24 & 2 & 1,289 & 0,644 \\
-G24 & 4 & 2,091 & 0,523 \\
-G24 & 8 & 2,836 & 0,354 \\
-G30 & 2 & 2,249 & 1,125 \\
-G30 & 4 & 3,450 & 0,862 \\
-G30 & 8 & 5,694 & 0,712 \\
-G36 & 2 & 1,266 & 0,633 \\
-G36 & 4 & 1,852 & 0,463 \\
-G36 & 8 & 2,620 & 0,328 \\
+G20 & 2 & 5,155 & 2,577 \\
+\hline
+G20 & 4 & 5,298 & 1,325 \\
+\hline
+G20 & 8 & 4,786 & 0,598 \\
+\hline
+G24 & 2 & 1,721 & 0,861 \\
+\hline
+G24 & 4 & 3,167 & 0,792 \\
+\hline
+G24 & 8 & 4,670 & 0,584 \\
+\hline
+G30 & 2 & 1,980 & 0,990 \\
+\hline
+G30 & 4 & 3,198 & 0,800 \\
+\hline
+G30 & 8 & 4,893 & 0,612 \\
+\hline
+G36 & 2 & 1,619 & 0,809 \\
+\hline
+G36 & 4 & 2,393 & 0,598 \\
+\hline
+G36 & 8 & 3,245 & 0,406 \\
 \end{longtable}
 }
 
 \textbf{Tableau 10 : Accélération et efficacité du glouton}
 
 {\def\LTcaptype{none} % do not increment counter
-\begin{longtable}[]{@{}
-  >{\raggedright\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.2400}}
-  >{\raggedright\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.2000}}
-  >{\centering\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.2800}}
-  >{\centering\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.2800}}@{}}
-\toprule\noalign{}
+\begin{longtable}[]{|@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 8\tabcolsep - 5\arrayrulewidth - 4pt) * \real{0.2400}}|
+  >{\raggedright\arraybackslash}p{(\linewidth - 8\tabcolsep - 5\arrayrulewidth - 4pt) * \real{0.2000}}|
+  >{\centering\arraybackslash}p{(\linewidth - 8\tabcolsep - 5\arrayrulewidth - 4pt) * \real{0.2800}}|
+  >{\centering\arraybackslash}p{(\linewidth - 8\tabcolsep - 5\arrayrulewidth - 4pt) * \real{0.2800}}|@{}}
+\hline
 \begin{minipage}[b]{\linewidth}\raggedright
 \textbf{Graphe}
 \end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
@@ -1128,25 +1261,39 @@ G36 & 8 & 2,620 & 0,328 \\
 \end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
 \textbf{E(p)}
 \end{minipage} \\
-\midrule\noalign{}
+\hline
 \endhead
-\bottomrule\noalign{}
+\hline
 \endlastfoot
-G1000 & 2 & 0,020 & 0,010 \\
-G1000 & 4 & 0,012 & 0,003 \\
-G1000 & 8 & 0,006 & 0,001 \\
-G2000 & 2 & 0,028 & 0,014 \\
-G2000 & 4 & 0,016 & 0,004 \\
-G2000 & 8 & 0,008 & 0,001 \\
-G4000 & 2 & 0,082 & 0,041 \\
-G4000 & 4 & 0,046 & 0,012 \\
-G4000 & 8 & 0,025 & 0,003 \\
-G8000 & 2 & 0,149 & 0,075 \\
-G8000 & 4 & 0,085 & 0,021 \\
-G8000 & 8 & 0,043 & 0,005 \\
-G12000 & 2 & 0,215 & 0,108 \\
-G12000 & 4 & 0,132 & 0,033 \\
-G12000 & 8 & 0,066 & 0,008 \\
+G1000 & 2 & 0,026 & 0,013 \\
+\hline
+G1000 & 4 & 0,014 & 0,003 \\
+\hline
+G1000 & 8 & 0,007 & 0,001 \\
+\hline
+G2000 & 2 & 0,051 & 0,025 \\
+\hline
+G2000 & 4 & 0,026 & 0,007 \\
+\hline
+G2000 & 8 & 0,013 & 0,002 \\
+\hline
+G4000 & 2 & 0,106 & 0,053 \\
+\hline
+G4000 & 4 & 0,054 & 0,014 \\
+\hline
+G4000 & 8 & 0,027 & 0,003 \\
+\hline
+G8000 & 2 & 0,202 & 0,101 \\
+\hline
+G8000 & 4 & 0,105 & 0,026 \\
+\hline
+G8000 & 8 & 0,047 & 0,006 \\
+\hline
+G12000 & 2 & 0,241 & 0,121 \\
+\hline
+G12000 & 4 & 0,142 & 0,036 \\
+\hline
+G12000 & 8 & 0,073 & 0,009 \\
 \end{longtable}
 }
 
@@ -1154,14 +1301,14 @@ G12000 & 8 & 0,066 & 0,008 \\
 threads}\label{calcul-pour-2-4-et-8-threads}
 
 Pour chaque graphe, les tableaux indiquent S(p) et E(p) avec p=2, 4 et 8.
-Par exemple, G36 obtient S(2)=1,266, S(4)=1,852 et S(8)=2,620.
+Par exemple, G36 obtient S(2)=1,619, S(4)=2,393 et S(8)=3,245.
 
 \subsubsection{10.2.2 Proportionnalité au nombre de
 threads}\label{proportionnalituxe9-au-nombre-de-threads}
 
 L\textquotesingle accélération n\textquotesingle est pas proportionnelle
 au nombre de threads. Sur G36, huit threads ne donnent
-qu\textquotesingle un speedup de 2,620. La courbe idéale S₍idéal₎(p)=p
+qu\textquotesingle un speedup de 3,245. La courbe idéale S₍idéal₎(p)=p
 sert de référence; les gains observés restent en dessous pour les grands
 graphes exacts.
 
@@ -1171,7 +1318,7 @@ threads}\label{accuxe9luxe9ration-supuxe9rieure-au-nombre-de-threads}
 Elle peut apparaître si les threads explorent les branches dans un ordre
 différent et que la première solution valide interrompt tôt des
 recherches concurrentes, réduisant le travail total. Sur G20, les
-mesures donnent S(2)=3,414 et S(4)=4,072. Ces valeurs dépendent de
+mesures donnent S(2)=5,155 et S(4)=5,298. Ces valeurs dépendent de
 l\textquotesingle instance et de l\textquotesingle ordre de recherche;
 elles ne garantissent pas un gain général supérieur au nombre de
 threads.
@@ -1183,8 +1330,9 @@ Le temps comprend le travail séquentiel, la création et
 l\textquotesingle ordonnancement des tâches, les copies de tableaux, les
 synchronisations et les branches de tailles différentes. Pour le
 glouton, les atomiques et les barrières sont exécutés pour chaque
-sommet; sur les graphes mesurés, le mode parallèle est plus lent que le
-mode séquentiel à partir de deux threads.
+sommet. La version OpenMP est déjà 14 à 29 % plus lente avec un thread;
+à deux, quatre et huit threads, son coût dépasse largement le travail
+réparti sur tous les graphes mesurés.
 
 \subsection{10.3 Calcul de l\textquotesingle efficacité
 parallèle}\label{calcul-de-lefficacituxe9-paralluxe8le}
@@ -1197,7 +1345,7 @@ threads}\label{calcul-pour-2-4-et-8-threads-1}
 
 Les valeurs E(2), E(4) et E(8), calculées à partir des temps moyens,
 figurent avec les speedups dans les tableaux précédents. Pour G36,
-elles valent respectivement 0,633, 0,463 et 0,328.
+elles valent respectivement 0,809, 0,598 et 0,406.
 
 \subsubsection{10.3.2 Évolution de
 l\textquotesingle efficacité}\label{uxe9volution-de-lefficacituxe9}
@@ -1222,16 +1370,18 @@ branche prête.
 \subsubsection{10.3.4 Compromis entre accélération et
 efficacité}\label{compromis-entre-accuxe9luxe9ration-et-efficacituxe9}
 
-Quatre threads offrent un compromis raisonnable pour G24 à G36 : le
-temps baisse nettement par rapport au séquentiel tout en gardant une
-efficacité supérieure à celle mesurée à huit threads. Pour le glouton,
-le séquentiel reste le meilleur choix parmi les configurations mesurées.
+Pour G24 à G36, huit threads donnent le temps moyen le plus faible, tandis
+que quatre threads offrent un compromis entre temps et efficacité; deux
+threads donnent l\textquotesingle efficacité la plus élevée. Sur G20,
+quatre threads sont la configuration OpenMP la plus rapide. Pour le
+glouton, le séquentiel reste le meilleur choix parmi les configurations
+mesurées.
 
 \subsection{10.4 Représentation graphique des performances obtenues}\label{repr-graphique-performances}
 
 Les figures~\ref{fig:temps-exact} à~\ref{fig:taille-glouton} reprennent les mesures sans modifier les valeurs. Les quatre premières concernent le retour arrière exact; les quatre suivantes montrent le comportement du glouton OpenMP, qui parallélise seulement le balayage des voisins.
 
-La figure~\ref{fig:temps-exact} compare le temps moyen séquentiel et OpenMP selon le nombre de threads. Elle montre le gain de quatre threads sur G20 à G36, ainsi que la légère régression à huit threads sur G20.
+La figure~\ref{fig:temps-exact} compare le temps moyen séquentiel et OpenMP selon le nombre de threads. Quatre threads réduisent le temps sur les quatre graphes; sur G20, passer de quatre à huit threads entraîne une légère régression.
 \begin{figure}[!htbp]
 \centering
 \includegraphics[width=6in,height=3.52941in]{../results/figures/temps_threads_exact.png}
@@ -1326,20 +1476,25 @@ Le glouton donne une coloration valide avec un coût Θ(n²) sous matrice
 d\textquotesingle adjacence, mais son résultat dépend de
 l\textquotesingle ordre choisi. Le retour arrière teste les affectations
 et, en augmentant K, certifie χ(G) au prix d\textquotesingle un coût
-exponentiel dans le pire cas. OpenMP exploite l\textquotesingle examen
-indépendant des voisins et les branches indépendantes du retour arrière;
-les mesures montrent que ces deux formes de parallélisme ont des
-résultats différents.
+exponentiel dans le pire cas. Sur les graphes exacts retenus, OpenMP
+réduit le temps jusqu\textquotesingle à 4,89 fois sur G30 avec huit
+threads; les gains dépendent de l\textquotesingle instance et de
+l\textquotesingle ordre de recherche. Pour le glouton, la version
+séquentielle est la plus rapide sur chaque taille : huit threads
+multiplient le temps jusqu\textquotesingle à environ 147 sur G1000.
+Ces résultats décrivent les graphes, le matériel et les configurations
+mesurés, et ne constituent pas une garantie pour d\textquotesingle autres
+instances ou machines.
 
 \textbf{Tableau 11 : Applications du coloriage dans quatre domaines}
 
 {\def\LTcaptype{none} % do not increment counter
-\begin{longtable}[]{@{}
-  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.2500}}
-  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.2500}}
-  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.2500}}
-  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.2500}}@{}}
-\toprule\noalign{}
+\begin{longtable}[]{|@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep - 5\arrayrulewidth - 4pt) * \real{0.2500}}|
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep - 5\arrayrulewidth - 4pt) * \real{0.2500}}|
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep - 5\arrayrulewidth - 4pt) * \real{0.2500}}|
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep - 5\arrayrulewidth - 4pt) * \real{0.2500}}|@{}}
+\hline
 \begin{minipage}[b]{\linewidth}\raggedright
 \textbf{Domaine}
 \end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
@@ -1349,14 +1504,17 @@ résultats différents.
 \end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
 \textbf{Couleurs}
 \end{minipage} \\
-\midrule\noalign{}
+\hline
 \endhead
-\bottomrule\noalign{}
+\hline
 \endlastfoot
 Planification des examens & Examens & Étudiant commun & Créneaux \\
+\hline
 Télécommunications & Émetteurs & Interférence possible & Fréquences \\
+\hline
 Compilation & Variables & Durées de vie qui se chevauchent &
 Registres \\
+\hline
 Industrie & Tâches & Ressource ou période incompatible & Machines ou
 créneaux \\
 \end{longtable}

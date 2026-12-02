@@ -61,6 +61,8 @@ Depuis la racine du dépôt, démarrez le service puis ouvrez `http://127.0.0.1:
 python scripts/serve_demo.py
 ```
 
+Sous Windows, double-cliquez sur `lancer_interface.bat` pour démarrer le serveur et ouvrir l'interface dans le navigateur. La fenêtre du serveur reste ouverte; appuyez sur Ctrl+C pour l'arrêter.
+
 Le service compile `src/coloring.c` si l'exécutable est absent ou plus ancien que le source. Il écoute uniquement sur la machine locale. L'éditeur accepte jusqu'à 64 sommets, par dessin ou en collant une matrice d'adjacence; les exemples incluent C₅, le planning d'examens, K₄ et G20 à G36. Chaque résolution est limitée à 45 secondes et chaque vérification de borne exacte à 15 secondes. Les quatre modes sont lancés un par un pour garder des mesures comparables. L'interface vérifie indépendamment chaque coloration, distingue la borne gloutonne du résultat exact, puis compare le temps, le nombre de couleurs, l'accélération OpenMP et l'efficacité parallèle pour l'exemple sélectionné. Les contrôles utilisent le navigateur et Python standard; GCC avec OpenMP reste requis pour compiler le solveur.
 
 ### Prérequis
